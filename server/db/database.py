@@ -714,6 +714,11 @@ class Database:
     @staticmethod
     async def _insert_pve_battle(conn, char_id, session_id, group_id, battle_type, battle_type_id,
                                  adventure_id=None, capture_attempts=0):
+        if capture_attempts > 0 and await conn.fetchval(
+            "SELECT EXISTS (SELECT 1 FROM local_month_cards WHERE char_id=$1 AND expires_at>now())",
+            char_id,
+        ):
+            capture_attempts += 1
         await conn.execute(
             """INSERT INTO tutorial_battle_sessions
                (char_id,session_id,group_id,battle_type,battle_type_id,adventure_id,state,
@@ -1907,7 +1912,10 @@ class Database:
                 return None
             age = now - char["created_at"].timestamp()
             values = json.loads(char["game_values"])
-            if not (gift["openDay"] - 1) * 86400 <= age < 7 * 86400 or values.get(key) == 1:
+            # Local private server: keep 7-day content accessible for testing.
+            # Original had an upper 7-day expiry (< 7*86400); we preserve the
+            # per-day unlock progression but do not expire the event window.
+            if age < (gift["openDay"] - 1) * 86400 or values.get(key) == 1:
                 return None
             if not await eligible(conn, char_id, char["level"], gift["sevenQuestType"], gift["needCondition"]):
                 return None
@@ -1968,52 +1976,34 @@ class Database:
             return state
 
     async def claim_adventure_cell(self, char_id: int, adventure_id: int, floor: int,
-                                  map_col: int, map_row: int, rewards: list[dict]) -> list[str] | None:
+                                  map_col: int, map_row: int, rewards: list[dict]):
         """Atomically grant a configured map-cell reward once and retain its ACK payload."""
-        encoded = [json.dumps(reward, separators=(",", ":")) for reward in rewards]
-        async with self.pool.acquire() as conn:
-            async with conn.transaction():
-                active = await conn.fetchval(
-                    "SELECT adventure_id FROM character_adventures "
-                    "WHERE char_id=$1 AND completed_at IS NULL FOR UPDATE", char_id)
-                if active != adventure_id:
-                    return None
-                claim = await conn.fetchrow(
-                    """INSERT INTO adventure_cell_claims
-                       (char_id,adventure_id,floor,map_col,map_row,awards)
-                       VALUES($1,$2,$3,$4,$5,$6::jsonb)
-                       ON CONFLICT DO NOTHING RETURNING char_id""",
-                    char_id, adventure_id, floor, map_col, map_row, json.dumps(encoded),
-                )
-                if claim is None:
-                    previous = await conn.fetchval(
-                        """SELECT awards FROM adventure_cell_claims WHERE char_id=$1
-                           AND adventure_id=$2 AND floor=$3 AND map_col=$4 AND map_row=$5""",
-                        char_id, adventure_id, floor, map_col, map_row,
-                    )
-                    if isinstance(previous, str):
-                        previous = json.loads(previous)
-                    return list(previous or [])
-                for reward in rewards:
-                    kind, element_id, amount = reward["kind"], reward["id"], reward["num"]
-                    if kind == "g_cash":
-                        await conn.execute("UPDATE characters SET gold=gold+$2 WHERE char_id=$1",
-                                           char_id, amount)
-                    elif kind == "m_cash":
-                        await conn.execute("UPDATE characters SET diamond=diamond+$2 WHERE char_id=$1",
-                                           char_id, amount)
-                    elif kind == "exp":
-                        await self._grant_character_exp(conn, char_id, amount)
-                    elif kind == "item":
-                        await conn.execute(
-                            """INSERT INTO inventory(char_id,item_id,count) VALUES($1,$2,$3)
-                               ON CONFLICT(char_id,item_id) DO UPDATE
-                               SET count=inventory.count+EXCLUDED.count""",
-                            char_id, element_id, amount,
-                        )
-                    else:
-                        raise ValueError(f"unsupported adventure reward kind: {kind}")
-        return encoded
+        from reward_service import receive_rewards
+
+        async with self.pool.acquire() as conn, conn.transaction():
+            active = await conn.fetchval(
+                "SELECT adventure_id FROM character_adventures "
+                "WHERE char_id=$1 AND completed_at IS NULL FOR UPDATE", char_id)
+            if active != adventure_id:
+                return None
+            previous = await conn.fetchval(
+                """SELECT awards FROM adventure_cell_claims WHERE char_id=$1
+                   AND adventure_id=$2 AND floor=$3 AND map_col=$4 AND map_row=$5""",
+                char_id, adventure_id, floor, map_col, map_row,
+            )
+            if previous is not None:
+                entries = json.loads(previous)
+                return [json.loads(v) if isinstance(v, str) else v for v in entries], None
+            values = await conn.fetchval("SELECT game_values FROM characters WHERE char_id=$1 FOR UPDATE", char_id)
+            state = await receive_rewards(conn, char_id, values, rewards, self._grant_character_exp)
+            if state is None:
+                return None
+            await conn.execute(
+                """INSERT INTO adventure_cell_claims
+                   (char_id,adventure_id,floor,map_col,map_row,awards) VALUES($1,$2,$3,$4,$5,$6::jsonb)""",
+                char_id, adventure_id, floor, map_col, map_row, json.dumps(rewards),
+            )
+            return rewards, state
 
     async def start_adventure(self, char_id: int, adventure_id: int, *, resume=False) -> None:
         async with self.pool.acquire() as conn, conn.transaction():
@@ -2101,9 +2091,38 @@ class Database:
             char_id, adventure_id)
         return {row["event_id"] for row in rows}
 
+    async def claimed_adventure_cells(self, char_id: int, adventure_id: int, *, conn=None, active_run=False):
+        rows = await (conn or self.pool).fetch(
+            """SELECT c.floor,c.map_col,c.map_row FROM adventure_cell_claims c
+               WHERE c.char_id=$1 AND c.adventure_id=$2 AND (NOT $3 OR EXISTS (
+                   SELECT 1 FROM character_adventures a WHERE a.char_id=c.char_id
+                     AND a.adventure_id=c.adventure_id AND a.completed_at IS NULL AND c.claimed_at>=a.started_at
+               ))""", char_id, adventure_id, active_run,
+        )
+        return {tuple(row) for row in rows}
+
+    async def completed_adventure_battle_cells(self, char_id: int, adventure_id: int, *, conn=None):
+        rows = await (conn or self.pool).fetch(
+            """SELECT b.battle_type_id FROM tutorial_battle_sessions b
+               JOIN character_adventures a USING (char_id,adventure_id)
+               WHERE b.char_id=$1 AND b.adventure_id=$2 AND b.battle_type IN (2,3)
+                 AND a.completed_at IS NULL AND b.created_at>=a.started_at
+                 AND (b.state='won' OR EXISTS (
+                     SELECT 1 FROM wild_battle_capture_attempts c WHERE c.battle_id=b.battle_id AND c.caught
+                 ))""", char_id, adventure_id,
+        )
+        return {row["battle_type_id"] for row in rows}
+
     async def record_adventure_events(self, char_id: int, adventure_id: int,
                                      event_ids: list[int]) -> bool:
         """Record configured event callbacks once for the active adventure."""
+        from adventure_config import adventure_disposable_claims, scene_cells, scene_pickup
+        from client_config import table
+
+        cells = scene_cells(adventure_id)
+        pickup_events = {scene["event"] for scene in cells if scene_pickup(scene)[1] is not None}
+        disposable_ids = {scene["event"] for scene in cells if scene["eventType"] == 21}
+        definitions = table("DisposableInfo")
         async with self.pool.acquire() as conn:
             async with conn.transaction():
                 active = await conn.fetchval(
@@ -2111,7 +2130,19 @@ class Database:
                     "WHERE char_id=$1 AND completed_at IS NULL FOR UPDATE", char_id)
                 if active != adventure_id:
                     return False
+                pickup_conditions = {
+                    definitions[event_id]["conditionID"] for event_id in event_ids
+                    if event_id in disposable_ids and event_id in definitions
+                    and definitions[event_id]["conditionID"] in pickup_events
+                }
+                needed = pickup_conditions | (pickup_events & set(event_ids))
+                if needed:
+                    claims = await self.claimed_adventure_cells(char_id, adventure_id, conn=conn)
+                    if not needed <= adventure_disposable_claims(cells, claims):
+                        return False
                 for event_id in event_ids:
+                    if event_id in pickup_events:
+                        continue  # The cell receipt also distinguishes repeated event IDs.
                     await conn.execute(
                         """INSERT INTO adventure_fired_events(char_id,adventure_id,event_id)
                            VALUES($1,$2,$3) ON CONFLICT(char_id,adventure_id,event_id) DO NOTHING""",
@@ -2139,11 +2170,19 @@ class Database:
                     return list(previous), quest_updates
                 if star == 0:
                     encoded = []
-                elif rewards:
-                    values = await conn.fetchval(
-                        "SELECT game_values FROM characters WHERE char_id=$1 FOR UPDATE", char_id)
-                    if await receive_rewards(conn, char_id, values, rewards, self._grant_character_exp) is None:
-                        return None
+                else:
+                    from adventure_config import verified_adventure_goals
+
+                    claimed = await self.claimed_adventure_cells(char_id, adventure_id, conn=conn,
+                                                                active_run=True)
+                    won = await self.completed_adventure_battle_cells(char_id, adventure_id, conn=conn)
+                    goals = verified_adventure_goals(adventure_id, claimed, won)
+                    star |= sum(1 << i for i, (count, amount) in enumerate(goals) if 0 < amount <= count)
+                    if rewards:
+                        values = await conn.fetchval(
+                            "SELECT game_values FROM characters WHERE char_id=$1 FOR UPDATE", char_id)
+                        if await receive_rewards(conn, char_id, values, rewards, self._grant_character_exp) is None:
+                            return None
                 await conn.execute(
                     """UPDATE character_adventures
                        SET completed_at=now(),completion_star=$2,completion_awards_json=$3::jsonb

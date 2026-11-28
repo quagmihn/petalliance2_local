@@ -1,3 +1,4 @@
+- 2026-11-29: P6 seven-day server expiry removed / client day clamp patched in decoded_lua (needs rebuild+verify); skill book lang_en keys added; grant script drafted (not applied).
 # Implementation backlog
 
 ## After Arena lobby and shared rewards
@@ -237,3 +238,9 @@ Checkpoint baseline tag: `baseline-partial-verified-2026-11-18` at commit `947a0
 - Live server was not restarted or migrated. Next: test recharge click only after applying server code/schema to an isolated runtime; capture synchronized logs for induced reconnect and eventual production server close root cause.
 
 The current local character can continue to open gameplay menus. His invisible quest 2005 automatically attempts commit at login and is rejected because `RewardInfo 11002` is absent. The three available RewardInfo snapshots were decoded: the 3,241-row target and both 3,211-row alternate extracts omit 11002. Locate an independent compatible source or establish the intended reward contract before enabling that commit. Its progress stayed `[1]` and existing rewards stayed unchanged.
+
+## 2026-11-29 status update
+
+- P1 Super Evolution: root cause identified (Katty 51 yoke helpers not 5-star / 2 slots empty). Guarded QA prep + real handler commit performed on prod; DB verified; Waydroid UI click proof still pending.
+- P7 Arena: 517 local NPC fight start enabled, 699 fight end/arenascore wired, 266/431/16 wired. Full Waydroid end-to-end still pending.
+- P2-P6, P8-P10 remain open per `opencode_report.md`.

@@ -636,8 +636,13 @@ end
 
 function SevenDaysActivity.getRoleCreateDay()
     local time = CharInfo.getServerTime()
-    local day = (time - GameLogMgr.roleInfo.roleCreateTime)/86400
-    return math.floor(day) + 1
+    local roleCreate = (GameLogMgr.roleInfo and GameLogMgr.roleInfo.roleCreateTime) or time
+    local day = (time - roleCreate) / 86400
+    local d = math.floor(day) + 1
+    -- Local private server: keep 7-day event accessible for testing.
+    if d < 1 then d = 1 end
+    if d > 7 then d = 7 end
+    return d
 end
 
 function SevenDaysActivity.getRoleCreateDaySeconds()

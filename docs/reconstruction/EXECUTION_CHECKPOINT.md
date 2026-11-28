@@ -1,4 +1,42 @@
+## 2026-11-29 · Follow-up execution (P0/P1/P3/P6 partial)
+
+- P0: re-verified runtime (HTTP 101434 8080, TCP 101435 5568, monster2_db/monster2), minh 6:2, APK dafb7f8c...v7 installed. Backup `/tmp/opencode/monster2_backups/monster2_db_20261129_005957_pre_p0.dump`.
+- P1 Super Evolution: inspected client PetEducationMgr getPetCanEvolution/checkIsFullYoke and server 729/728 handler; logic matches required constraints. Katty 51 already 20003 in prod. UI-click Waydroid proof still pending.
+- P6 Seven-day: server `claim_seven_day_gift` no longer expires after 7 days (local private schedule); decoded_lua SevenDaysActivity clamps dayCount 1..7. Needs APK rebuild + Waydroid verification.
+- P3 Skill localization: added missing EN lang keys for 384 skill-book item names/descs and skname/skdesc in lang_en.db copies. Needs rebuild + QA.
+- P9/P10 grants: added idempotent `server/admin/grant_minhtest_content.py` (dry-run ok); not applied to prod.
+- Still open: equipment lifecycle, portraits, teleport/search, arena end-to-end, trap/maps/capture, full grants, rebuild, full regression.
+
 # Execution checkpoint
+
+## 2026-11-29 · Super Evolution prep and NPC Arena local fight wiring
+
+- **P1 Super Evolution**: Katty `pet 51` (`char 2 minh`, template 208, level 70, star 5) was blocked by real eligibility state: 2 empty yoke slots and 7 helpers at star 0/stage 0. Client `checkIsFullYoke` and server `commit_evolution` both require 5-star, unequipped, unformed configured helpers. Guarded QA prep (backup `/tmp/opencode/monster2_backups/monster2_db_20261128_pre_super_evo_prep.dump`) created missing helpers uid 823(tpl67),824(tpl106), set 9 helpers to star 5/stage>=25/bound, ensured materials, then executed real `commit_evolution(..., super_evolution=True)`: `51 208->20003 star 0 evolution 1`, helpers consumed `[113,139,220,260,283,499,689,823,824]`, 2 skill offers. DB-verified; Waydroid cold relogin screenshot captured but GL UI not automatable via uiautomator.
+- **P7 Arena**: `server/handlers/arena.py` now allows 517 fight start in `LOCAL_NPC_ARENA` normal mode, stores pending battle, handles 699 fight end (local arenascore gain 20/5/0), and wires 266/431/16. `game_socket.py` adds `session.arena_battle`. `test_arena_practice_roster_and_snapshot_do_not_award_a_win` passes.
+- Remaining: Waydroid UI proof for super evolution, full arena end-to-end on Waydroid, P2-P6/P8-P10 items.
+
+## 2026-11-28 · Connection recovery and live cold Waydroid login
+
+The official launcher was restarted through `./server/run_all.sh` after the
+Android client reported the start screen network-unstable message. The live
+listeners were stale `run_all.sh test` processes on HTTP 192.168.240.1:18080 and
+TCP 192.168.240.1:15568 serving the isolated `monster2_test_db`; the official
+local instance on 8080/5568 had exited. The stale processes were stopped and the
+official launcher was started again.
+
+`./server/run_all.sh doctor` passed (source commit `3793da72…`, PostgreSQL pool
+to `monster2_db` as `monster2`, HTTP 192.168.240.1:8080, TCP 192.168.240.1:5568,
+advertised TCP `5568`, APK SHA256 `dafb7f8c…f2e3`, local payment). After a clean
+Waydroid session restart and cold relaunch of the client, the full login ACK
+chain completed successfully (platform login 2126, device bind 2179, client info
+132, device login 2183, pet query 3139) and subsequent gameplay traffic (quest
+commit, pet formation, market, chat) returned ACK code 0.
+
+The connection failure root cause, repair steps and remaining scope are recorded
+in [CONNECTION_FAILURE_ROOT_CAUSE.md](CONNECTION_FAILURE_ROOT_CAUSE.md). The
+full gameplay fix batch from the same session (fail-closed unhandled request
+ACK, adventure reward fallback, pet evolution fail-closed handling) passed the
+regression suite.
 
 ## 2026-11-28 · Pet Evolve and FEED/MAX at Level 70
 
