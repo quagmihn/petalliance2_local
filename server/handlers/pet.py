@@ -7,7 +7,7 @@ import re
 
 from protocol import Reader, Writer
 from pet_config import json_value, untrained_hp, validate_pet
-from local_play import enabled
+from local_play import SUPER_EVOLUTION_RELATION_OPTIONAL, enabled
 
 log = logging.getLogger("game_socket")
 PET_PAGE_SIZE = 24
@@ -44,6 +44,8 @@ def pet_json(row) -> str:
         from pet_development import ATTRIBUTES, OVERFLOW, max_points, state, stats
         saved = state(row)
         data["skin"] = saved.get("skin", 0)
+        if enabled(SUPER_EVOLUTION_RELATION_OPTIONAL):
+            data["localSuperEvolutionRelationOptional"] = True
         data["maxStreng"] = max_points(row["pet_template_id"])
         if saved:
             for key in (*ATTRIBUTES, *OVERFLOW):

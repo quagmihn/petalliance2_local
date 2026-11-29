@@ -58,6 +58,12 @@ class MapIdentityContractTests(unittest.IsolatedAsyncioTestCase):
             async def fired_adventure_event_ids(self, char_id, adventure_id):
                 return set()
 
+            async def claimed_adventure_cells(self, char_id, adventure_id):
+                return set()
+
+            async def completed_adventure_battle_cells(self, char_id, adventure_id):
+                return set()
+
         session = SimpleNamespace(db=DB(), char_id=2, current_adventure_id=None)
         for adventure_id, count in ((1, 30), (2, 30), (3, 60)):
             ack, body = await dispatch(session, 2996, Writer().u32(adventure_id).bytes())

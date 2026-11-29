@@ -51,6 +51,71 @@ def scene_encounter(adventure_id, scene_id, event_type):
     return None
 
 
+def scene_pickup(scene):
+    """Resolve a pickup and its optional one-shot event wrapper."""
+    if scene["eventType"] == 1:
+        return scene["event"], None
+    if scene["eventType"] == 21:
+        event = table("DisposableInfo").get(scene["event"])
+        if event and event["eventType"] == 1:
+            return event["eventRandomID"], event
+    return None, None
+
+
+@cache
+def pickup_types():
+    return {int(row[0]): int(row[2]) for row in text_table("fbpickup.txt")[1:]
+            if row[0].isdigit()}
+
+
+def pickup_reward_plan(scene, disposable):
+    from reward_config import drop_plan, reward_options
+
+    award = scene["award"]
+    if disposable and award not in table("RewardInfo") and award in table("DropInfo"):
+        return drop_plan(award)
+    return ((1, reward_options(award)),)
+
+
+def adventure_disposable_claims(cells, claimed_cells):
+    """Map cell receipts to event IDs used by condition links."""
+    return {
+        scene["event"] for scene in cells
+        if (scene["floor"], scene["eventY"], scene["eventX"]) in claimed_cells
+        and scene_pickup(scene)[1] is not None
+    }
+
+
+@cache
+def adventure_goals():
+    return {int(row[0]): tuple(map(int, row[3:6])) for row in text_table("Fbmb.txt")[1:]
+            if len(row) >= 6 and row[0].isdigit() and all(value.lstrip("-").isdigit() for value in row[3:6])}
+
+
+def verified_adventure_goals(adventure_id, claimed_cells, won_scenes):
+    """Restore positive goals supported by receipts from this run."""
+    interactions = []
+    for scene in scene_cells(adventure_id):
+        if scene["id"] in won_scenes:
+            kind = scene["eventType"]
+            group = scene["event"]
+            if kind == 21:
+                event = table("DisposableInfo").get(group, {})
+                kind, group = event.get("eventType"), event.get("eventRandomID")
+            if kind in (2, 8):
+                interactions.append((kind, group))
+        if (scene["floor"], scene["eventY"], scene["eventX"]) in claimed_cells:
+            pickup, _ = scene_pickup(scene)
+            if pickup in pickup_types():
+                interactions.append((1, pickup_types()[pickup]))
+    results = []
+    for goal_id in table("AdventureInfo")[adventure_id]["target"][:3]:
+        event_type, subtype, amount = adventure_goals().get(goal_id, (0, 0, 0))
+        count = sum(kind == event_type and (subtype == 0 or sub == subtype) for kind, sub in interactions)
+        results.append((count if amount > 0 else 0, amount))
+    return results
+
+
 @cache
 def obstruction_skills():
     """Skill-family conditions for the type-5 obstacle implementation."""

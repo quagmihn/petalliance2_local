@@ -3,6 +3,7 @@ import functools
 import json
 import math
 import secrets
+import sqlite3
 import struct
 from dataclasses import dataclass
 from pathlib import Path
@@ -39,6 +40,15 @@ def pokemon(template_id):
         return dict(name=name, fight_skin=fight_skin, icon=icon, rare=rare,
                     element1=element1, element2=element2, rates=rates, top_level=top_level)
     raise ValueError(f"unknown PokemonInfo template {template_id}")
+
+
+@functools.cache
+def displayed_pet_names():
+    path = (CONFIG / "db/lang_en.db").as_uri()
+    with sqlite3.connect(f"{path}?mode=ro", uri=True) as db:
+        labels = dict(db.execute("SELECT code,lang FROM tbl_lang WHERE code LIKE 'petname%' ORDER BY id"))
+    placeholders = {"", "null", "none", "không", "无"}
+    return frozenset(code for code, label in labels.items() if (label or "").strip().casefold() not in placeholders)
 
 
 @functools.cache

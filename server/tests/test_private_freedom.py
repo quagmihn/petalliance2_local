@@ -9,10 +9,10 @@ from unittest.mock import patch
 
 from admin.set_local_progression import change
 from client_config import table
-from draw_expansion import compatible_books, compatible_fashion_vouchers, compatible_pets
+from draw_expansion import compatible_books, compatible_pets
 from local_draw import SERVER_ROOT, parse_catalog
 from local_play import freedom, storage_limits
-from pet_config import starting_skills
+from pet_config import displayed_pet_names, starting_skills
 from protocol import Reader, Writer, frame
 import test_item_event_rewards
 
@@ -31,25 +31,27 @@ class PrivateCatalogTests(TestCase):
     def test_pool_coverage_and_distribution(self):
         catalog = parse_catalog((SERVER_ROOT / "config/expanded_play_draw.json").read_bytes(), complete=True)
         pets = compatible_pets()
+        named = displayed_pet_names()
+        templates = table("PokemonInfo")
         books = {item for group in compatible_books().values() for item in group}
         for machine_id, tiers in ((1, (1, 2, 3)), (2, (3, 4, 5, 6))):
             self.assertEqual({value for kind, value, _, _ in catalog[machine_id].prizes if kind == "pet"},
-                             {value for tier in tiers for value in pets[tier]})
+                             {uid for tier in tiers for uid in pets[tier] if templates[uid]["name"] in named})
+        self.assertFalse({184, 10003} & {value for machine_id in (1, 2)
+                                         for kind, value, _, _ in catalog[machine_id].prizes if kind == "pet"})
         self.assertTrue(books <= {value for _, value, _, _ in catalog[3].prizes})
-        self.assertEqual({value for kind, value, _, _ in catalog[2].prizes
-                          if kind == "item" and table("ItemInfo")[value]["itemType"] == 22},
-                         set(compatible_fashion_vouchers()))
+        self.assertEqual({kind for kind, *_ in catalog[2].prizes}, {"pet"})
         generator = random.Random(25)
         for machine in catalog.values():
             weights = Counter()
             for kind, value, _, weight in machine.prizes:
                 weights[kind, value] += weight
-            self.assertEqual(sum(weights.values()), 10_000)
+            total = sum(weights.values())
             with patch("local_draw.randbelow", generator.randrange):
                 samples = Counter((entry["elementType"], entry["elementID"]) for entry in machine.draw(50_000))
             self.assertGreater(len(samples), len(weights) * 0.9)
             for kind in {kind for kind, _ in weights}:
-                rate = sum(value for (category, _), value in weights.items() if category == kind) / 10_000
+                rate = sum(value for (category, _), value in weights.items() if category == kind) / total
                 observed = sum(value for (category, _), value in samples.items() if category == kind) / 50_000
                 self.assertAlmostEqual(observed, rate, delta=0.015)
 

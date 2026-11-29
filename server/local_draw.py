@@ -12,7 +12,7 @@ from secrets import randbelow
 
 from local_play import storage_limits
 from client_config import CONFIG, table
-from pet_config import acquisition_skill_pools, pokemon
+from pet_config import acquisition_skill_pools, displayed_pet_names, pokemon
 from quest_config import GACHA_GUIDE_PET_ID, GACHA_GUIDE_QUEST_ID, load_quests
 from reward_config import resolve_award_element
 from reward_service import grant_rewards, MAX_STACK
@@ -22,12 +22,16 @@ SERVER_ROOT = Path(__file__).resolve().parent
 DATABASES = {"production": "monster2_db", "play": "monster2_play_db", "test": "monster2_test_db"}
 LEGACY_RETRY_SECONDS = 8
 SENIOR_MAX_PET_RARITY = 4
+PITY_LIMIT = 20
+# Capture IDs in PokemonBallInfo, with their ItemInfo display grades.
+# The Pet result card uses the same rarity frames (green, blue, purple).
+GOLD_BALL_GRADES = {2: 1, 3: 2, 1: 3}
+BANNER_CURRENCY = {1: "gold", 2: "diamond"}
 TARGET_NORMAL = {"source": "target-normal"}
 LOCAL_PLAY_SOURCE = "local-play-v1"
-LOCAL_ITEM_TYPES = {1: {7, 9, 14, 16, 19}, 2: {9, 22}, 3: {SKILL_BOOK, 2}}
 DRAW_SOURCE_TABLES = ("CapsuleEggInfo", "CapsuleEggAwardInfo", "AwardElementInfo",
                       "ConsumeElementInfo", "ItemInfo", "PokemonInfo", "GeneInfo",
-                      "GeneProbabilityInfo", "PetSkillInfo", "CustomSkillBookInfo", "FashionItemInfo")
+                      "GeneProbabilityInfo", "PetSkillInfo", "CustomSkillBookInfo", "PokemonBallInfo")
 
 
 @dataclass(frozen=True)
@@ -38,18 +42,28 @@ class DrawMachine:
     cooldown: int
     daily_free_cap: int | None
     prizes: tuple[tuple[str, int, int, int], ...]
+    pity_prizes: tuple[tuple[str, int, int, int], ...] = ()
 
     def draw(self, count):
+        return self.draw_with_pity(count, None)[0]
+
+    def draw_with_pity(self, count, misses):
         awards = []
         total = sum(weight for _, _, _, weight in self.prizes)
+        pity_total = sum(weight for _, _, _, weight in self.pity_prizes)
+        qualifying = set(self.pity_prizes)
         for _ in range(count):
-            remaining = randbelow(total)
-            for kind, element_id, amount, weight in self.prizes:
+            forced = misses is not None and misses >= PITY_LIMIT - 1
+            remaining = randbelow(pity_total if forced else total)
+            for prize in self.pity_prizes if forced else self.prizes:
+                kind, element_id, amount, weight = prize
                 if remaining < weight:
                     awards.append({"elementType": kind, "elementID": element_id, "num": amount})
+                    if misses is not None:
+                        misses = 0 if prize in qualifying else misses + 1
                     break
                 remaining -= weight
-        return awards
+        return awards, misses
 
 
 def catalog_audit():
@@ -103,6 +117,8 @@ def parse_catalog(raw, *, complete=False):
         raise ValueError("expected local draw pools keyed by client machine index")
     costs = table("ConsumeElementInfo")
     items = table("ItemInfo")
+    balls = table("PokemonBallInfo")
+    playable_templates = table("PokemonInfo")
     if complete and set(local) != {str(machine_id) for machine_id in machines}:
         missing = sorted({str(machine_id) for machine_id in machines} - set(local))
         raise ValueError(f"missing enabled machine pools: {', '.join(missing)}")
@@ -115,9 +131,13 @@ def parse_catalog(raw, *, complete=False):
         currency = {1: "gold", 2: "diamond"}.get(single["elementType"])
         if currency is None or single["elementType"] != ten["elementType"]:
             raise ValueError(f"unsupported display currency for machine {machine_id}")
+        if machine_id in BANNER_CURRENCY and currency != BANNER_CURRENCY[machine_id]:
+            raise ValueError(f"unexpected currency for Pet banner {machine_id}")
         if not isinstance(pool, list) or not pool:
             raise ValueError(f"machine {machine_id} has no local prize entries")
         prizes = []
+        pet_grades = {}
+        total_weight = 0
         for entry in pool:
             fields = set(entry) if isinstance(entry, dict) else set()
             if fields not in ({"item_id", "count", "weight"}, {"pet_id", "count", "weight"}):
@@ -130,40 +150,56 @@ def parse_catalog(raw, *, complete=False):
                 raise ValueError(f"invalid local prize for machine {machine_id}")
             if kind == "item" and element_id not in items:
                 raise ValueError(f"invalid local prize for machine {machine_id}: unknown item {element_id}")
-            if kind == "item" and local_play:
+            total_weight += weight
+            if kind == "item" and machine_id == 2:
+                continue
+            if kind == "item" and machine_id == 1:
                 item = items[element_id]
-                if item["itemType"] not in LOCAL_ITEM_TYPES[machine_id]:
+                if (element_id not in GOLD_BALL_GRADES or element_id not in balls
+                        or item["itemType"] != 9 or item["itemRare"] != GOLD_BALL_GRADES[element_id]):
+                    continue
+            if kind == "item" and machine_id == 3 and local_play:
+                item = items[element_id]
+                if item["itemType"] not in {SKILL_BOOK, 2}:
                     raise ValueError(f"machine {machine_id}: item {element_id} has an incompatible category")
-                if item["itemType"] == 22 and item["paramA"] not in table("FashionItemInfo"):
-                    raise ValueError(f"machine {machine_id}: fashion voucher {element_id} has no appearance")
-                if item["itemType"] == 9 and element_id not in table("PokemonBallInfo"):
-                    raise ValueError(f"machine {machine_id}: item {element_id} has no capture configuration")
                 if item["itemType"] == SKILL_BOOK and not skill_book(element_id):
                     raise ValueError(f"machine {machine_id}: item {element_id} has no valid skill book target")
             if kind == "pet":
                 if amount != 1:
                     raise ValueError(f"machine {machine_id}: each Pet prize must grant one Pet")
                 acquisition_skill_pools(element_id)
+                template = playable_templates[element_id]
+                rarity = template["rarePoint"]
+                if machine_id in BANNER_CURRENCY and (
+                    template["useType"] != 0 or not 1 <= rarity <= 6
+                ):
+                    raise ValueError(f"machine {machine_id}: Pet {element_id} is not a playable banner reward")
+                if machine_id in BANNER_CURRENCY and template["name"] not in displayed_pet_names():
+                    continue
                 if local_play:
-                    rarity = pokemon(element_id)["rare"]
-                    if not ((machine_id == 1 and 1 <= rarity <= 4) or
+                    if not ((machine_id == 1 and 1 <= rarity <= SENIOR_MAX_PET_RARITY) or
                             (machine_id == 2 and 3 <= rarity <= 6)):
                         raise ValueError(f"machine {machine_id}: Pet {element_id} has an incompatible rarity")
+                if machine_id == 1 and rarity > SENIOR_MAX_PET_RARITY:
+                    continue
+                pet_grades[element_id] = rarity
             prizes.append((kind, element_id, amount, weight))
-        if complete and sum(prize[3] for prize in prizes) != 10_000:
+        if complete and total_weight != 10_000:
             raise ValueError(f"machine {machine_id}: weights must sum to 10000")
-        if machine_id == 1:
-            # The local Senior policy retains the relative weights of all
-            # eligible entries. DrawMachine uses their effective weight sum.
-            prizes = [prize for prize in prizes if prize[0] != "pet"
-                      or pokemon(prize[1])["rare"] <= SENIOR_MAX_PET_RARITY]
-            if not prizes:
-                raise ValueError("Senior draw has no prizes eligible under the Gold rarity cap")
+        pity_prizes = ()
+        if machine_id in BANNER_CURRENCY:
+            if not pet_grades:
+                raise ValueError(f"machine {machine_id}: no eligible Pet for the banner guarantee")
+            top_grade = max(pet_grades.values())
+            pity_prizes = tuple(prize for prize in prizes if (
+                pet_grades.get(prize[1]) == top_grade if prize[0] == "pet"
+                else machine_id == 1 and GOLD_BALL_GRADES[prize[1]] == top_grade
+            ))
         # Local rules use the cooldown already displayed by the client. Machine 1
         # has a daily cap, machine 2 uses cooldown alone, and 3 is paid only.
         catalog[machine_id] = DrawMachine(
             currency, int(single["num"]), int(ten["num"]), int(machine["CD"]),
-            int(machine["freeTimes"]) if machine_id == 1 else None, tuple(prizes),
+            int(machine["freeTimes"]) if machine_id == 1 else None, tuple(prizes), pity_prizes,
         )
     return catalog
 
@@ -202,14 +238,16 @@ def catalog_report(configured_path):
         "effective_weight_sums": {i: sum(prize[3] for prize in machine.prizes)
                                   for i, machine in machines.items()},
         "modes": {i: (["free"] if i in (1, 2) else []) + ["x1", "x10"] for i in machines},
-        "pool_rules": {TARGET_NORMAL["source"]: "target-normal-independent",
-                       "local-play-v2": "local-play-v2-independent",
-                       LOCAL_PLAY_SOURCE: "local-play-v1-independent"}.get(source, "local-independent"),
+        "pool_rules": {TARGET_NORMAL["source"]: "target-normal",
+                       "local-play-v2": "local-play-v2",
+                       LOCAL_PLAY_SOURCE: "local-play-v1"}.get(source, "local"),
+        "pity": {i: {"limit": PITY_LIMIT, "eligible_rewards": len(m.pity_prizes)}
+                 for i, m in machines.items() if m.pity_prizes},
         "source_tables": {name: sha256((CONFIG / f"{name}.dat").read_bytes()).hexdigest()
                           for name in DRAW_SOURCE_TABLES},
         "tutorial": {"quest_id": guide.quest_id, "machine_id": 2, "pet_id": GACHA_GUIDE_PET_ID,
                      "required_progress": goal},
-        "missing_references": [], "unsupported": ["wish", "dream", "ordinary guarantee and VIP rules"],
+        "missing_references": [], "unsupported": ["wish", "dream", "VIP rules"],
     }
 
 
@@ -247,6 +285,7 @@ async def has_tutorial_draw_receipt(conn, char_id):
         """SELECT EXISTS (
                SELECT 1 FROM local_draw_history
                WHERE char_id=$1 AND machine_id=2 AND draw_count=1 AND is_free AND cost=0
+                 AND is_tutorial IS DISTINCT FROM false
                  AND awards @> $2::jsonb
            )""",
         char_id, json.dumps([{"elementType": "pet", "elementID": GACHA_GUIDE_PET_ID}]),
@@ -319,6 +358,12 @@ async def execute(db, char_id, machine_id, machine, count, free, request_key=Non
             tutorial_prize = guided_free and machine_id == 2
             if tutorial_prize and not senior_drawn:
                 return 1, None
+            scripted_senior = guided_free and machine_id == 1 and not senior_drawn
+            is_tutorial_draw = bool(tutorial_prize or scripted_senior)
+            # An ordinary Pet draw must carry the operation key generated by
+            # the local client. A bare repeated packet cannot identify a retry.
+            if machine.pity_prizes and not is_tutorial_draw and request_key is None:
+                return 1, None
             if request_key and await conn.fetchval(
                 "SELECT EXISTS (SELECT FROM local_draw_history WHERE char_id=$1 AND request_key=$2)",
                 char_id, request_key,
@@ -347,12 +392,19 @@ async def execute(db, char_id, machine_id, machine, count, free, request_key=Non
             if character[machine.currency] < cost:
                 return 1, None
 
+            misses = None
             if tutorial_prize:
                 awards = [{"elementType": "pet", "elementID": GACHA_GUIDE_PET_ID, "num": 1}]
-            elif guided_free and machine_id == 1 and not senior_drawn:
+            elif scripted_senior:
                 awards = [dict(senior_tutorial_prize())]
             else:
-                awards = machine.draw(count)
+                if machine.pity_prizes:
+                    stored = await conn.fetchval(
+                        "SELECT misses FROM local_draw_pity WHERE char_id=$1 AND machine_id=$2",
+                        char_id, machine_id,
+                    )
+                    misses = stored if stored is not None else 0
+                awards, misses = machine.draw_with_pity(count, misses)
             additions = Counter()
             for award in awards:
                 additions[award["elementType"], award["elementID"]] += award["num"]
@@ -393,12 +445,19 @@ async def execute(db, char_id, machine_id, machine, count, free, request_key=Non
                     "UPDATE quests SET progress=$3::jsonb WHERE char_id=$1 AND quest_id=$2",
                     char_id, guide.quest_id, json.dumps([goal]),
                 )
+            if misses is not None:
+                await conn.execute(
+                    """INSERT INTO local_draw_pity (char_id,machine_id,misses) VALUES($1,$2,$3)
+                       ON CONFLICT (char_id,machine_id) DO UPDATE SET misses=EXCLUDED.misses""",
+                    char_id, machine_id, misses,
+                )
             await conn.execute(
                 """INSERT INTO local_draw_history
-                   (char_id,machine_id,draw_count,is_free,draw_day,currency,cost,awards,created_at,request_key)
-                   VALUES($1,$2,$3,$4,$5,$6,$7,$8::jsonb,to_timestamp($9),$10)""",
+                   (char_id,machine_id,draw_count,is_free,draw_day,currency,cost,awards,created_at,
+                    request_key,is_tutorial)
+                   VALUES($1,$2,$3,$4,$5,$6,$7,$8::jsonb,to_timestamp($9),$10,$11)""",
                 char_id, machine_id, count, free, day, machine.currency, cost, json.dumps(awards), now,
-                request_key,
+                request_key, is_tutorial_draw,
             )
             from progress import record
             await record(conn, char_id, "GACHA_COMPLETED", count, now=now)

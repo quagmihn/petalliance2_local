@@ -3,6 +3,8 @@ import os
 
 from character_values import validate_character_values
 
+SUPER_EVOLUTION_RELATION_OPTIONAL = "LOCAL_SUPER_EVOLUTION_RELATION_OPTIONAL"
+
 
 def enabled(setting):
     return (os.getenv(setting) == "1"

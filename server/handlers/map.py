@@ -2,16 +2,21 @@ from __future__ import annotations
 
 import json
 import logging
-import random
 import time
 from client_config import table as client_table
-from adventure_config import TOOL_USED_OFFSET, adventure_tools, obstruction_skills, scene_cells
+from adventure_config import (TOOL_USED_OFFSET, adventure_disposable_claims, adventure_tools,
+                              obstruction_skills, pickup_reward_plan, pickup_types, scene_cells,
+                              scene_pickup, verified_adventure_goals)
 
 from protocol import Reader, Writer
 from quest_config import load_quests
 
 _QUEST_CONFIG = None
 log = logging.getLogger("game_socket.quest")
+
+# Generic protocol failure ACK returned when no startup/empty-state handler owns a
+# gameplay request. The body carries failure code 1 (Proto-style success code 0).
+UNHANDLED_REQUEST_FAILURE_ACK = (0, Writer().u16(1).bytes())
 
 
 def _quests():
@@ -96,90 +101,98 @@ async def create_adventure(session, payload: bytes):
     if session.char_id is not None:
         await session.db.start_adventure(session.char_id, adventure_id, resume=True)
     fired = await session.db.fired_adventure_event_ids(session.char_id, adventure_id) if session.char_id else set()
-    disposable = client_table("DisposableInfo") if fired else {}
+    claims = await session.db.claimed_adventure_cells(session.char_id, adventure_id) if session.char_id else set()
+    run_claims = (await session.db.claimed_adventure_cells(session.char_id, adventure_id, active_run=True)
+                  if claims else set())
+    won = await session.db.completed_adventure_battle_cells(session.char_id, adventure_id) if session.char_id else set()
+    claimed_events = adventure_disposable_claims(cells, claims)
+    disposable = client_table("DisposableInfo")
     events = []
     for scene in cells:
         event_id, event_type = scene["event"], scene["eventType"]
-        if (event_type == 3 and -scene["id"] in fired
-                or event_type == 1 and -(TOOL_USED_OFFSET + scene["id"]) in fired):
+        cell = (scene["floor"], scene["eventY"], scene["eventX"])
+        if event_type in (2, 8) and scene["id"] in won:
+            # Target 99 normally clears the map as soon as the battle ends.
+            event_id, event_type = (2, 4) if scene["target"] == "99" else (0, 0)
+        elif (event_type == 3 and -scene["id"] in fired
+                or event_type == 1 and (-(TOOL_USED_OFFSET + scene["id"]) in fired
+                                       or cell in run_claims
+                                       or pickup_types().get(event_id) == 4 and cell in claims)):
             event_id, event_type = 0, 0
-        elif event_type == 21 and event_id in fired and event_id in disposable:
+        elif event_type == 21 and event_id in disposable:
             finished = disposable[event_id]
-            event_id, event_type = finished["finishEvent"], finished["finishEventType"]
+            if finished["eventType"] == 1:
+                claimed = cell in claims
+            elif finished["eventType"] in (2, 8) and scene["id"] in won:
+                claimed = True
+            else:
+                condition = finished["conditionID"]
+                linked = disposable.get(condition, {})
+                claimed = event_id in fired and (linked.get("eventType") != 1 or condition in claimed_events)
+            if claimed:
+                event_id, event_type = finished["finishEvent"], finished["finishEventType"]
+                if scene["id"] in won and scene["target"] == "99" and event_type == 0:
+                    event_id, event_type = 2, 4
         events.append({
             "sceneID": scene["id"], "flo": scene["floor"],
             "eventID": event_id, "x": scene["eventX"],
             "y": scene["eventY"], "type": event_type,
         })
-    state = json.dumps({"advID": adventure_id, "events": events, "npcShop": []},
-                       ensure_ascii=False, separators=(",", ":"))
+    state = {"advID": adventure_id, "events": events, "npcShop": []}
+    if run_claims or won:
+        state["restoredGoals"] = [count for count, _ in verified_adventure_goals(adventure_id, run_claims, won)]
     session.current_adventure_id = adventure_id
-    return 3080, Writer().u16(0).u32(adventure_id).string(state).bytes()
+    return 3080, Writer().u16(0).u32(adventure_id).string(json.dumps(state, separators=(",", ":"))).bytes()
 
 
 async def get_adventure_award(session, payload: bytes):
+    from handlers.inventory import award_strings, reward_packets
+    from reward_config import RewardConfigError, roll_drop
+
     r = Reader(payload)
     floor, col, row = r.u32(), r.u32(), r.u32()
     r.finish()
     adventure_id = getattr(session, "current_adventure_id", None)
     if adventure_id is None and session.char_id is not None:
         adventure_id = await session.db.current_adventure_id(session.char_id)
+    if adventure_id is None and session.char_id is not None:
+        # Retry-safe resolution: after returning to the world map and re-entering
+        # exploration the client may resume an awarded cell against the retained run.
+        adventure_id = await session.db.latest_adventure_id(session.char_id)
+    error = 3079, Writer().u16(1).bytes()
     if session.char_id is None or adventure_id is None:
-        return 3079, Writer().u16(1).bytes()
+        return error
     scene = next((entry for entry in scene_cells(adventure_id)
                   if entry["floor"] == floor
                   # Client convertToCoord returns (row, col), then serializes
                   # field=col,row=row; SceneInfo stores eventX as row, eventY as col.
                   and entry["eventX"] == row and entry["eventY"] == col), None)
-    if scene and scene["eventType"] == 1 and scene["event"] in adventure_tools():
+    if scene is None:
+        return error
+    pickup, disposable = scene_pickup(scene)
+    if disposable is None and pickup in adventure_tools():
         accepted = await session.db.adventure_tool(session.char_id, adventure_id, scene["id"])
         return 3079, (Writer().u16(0).vector_strings([]).bytes() if accepted
                       else Writer().u16(1).bytes())
-    # Pickup rewards are configured by SceneInfo.award -> RewardInfo -> AwardElementInfo.
-    if scene is None or scene["eventType"] != 1 or scene["award"] <= 0:
-        return 3079, Writer().u16(1).bytes()
-    reward_config = client_table("RewardInfo").get(scene["award"])
-    elements = client_table("AwardElementInfo")
-    if reward_config is None:
-        return 3079, Writer().u16(1).bytes()
-    element_ids = reward_config["element"]
-    counts = reward_config["nReward"]
-    chances = reward_config["probability"]
-    if not (len(element_ids) == len(counts) == len(chances)):
-        raise ValueError(f"malformed reward vectors for reward {scene['award']}")
-    # RewardInfo probabilities are cumulative alternatives; choose from the configured
-    # distribution, then grant it transactionally with a unique cell claim.
-    total = sum(int(value) for value in chances)
-    if total <= 0:
-        raise ValueError(f"reward {scene['award']} has no positive probability")
-    roll = random.randrange(total)
-    selected = len(chances) - 1
-    cumulative = 0
-    for index, chance in enumerate(chances):
-        cumulative += int(chance)
-        if roll < cumulative:
-            selected = index
-            break
-    element = elements.get(int(element_ids[selected]))
-    if element is None:
-        raise ValueError(f"unknown award element {element_ids[selected]}")
-    kinds = {1: "g_cash", 2: "m_cash", 3: "item", 4: "exp"}
-    kind = kinds.get(int(element["elementType"]))
-    if kind is None:
-        raise ValueError(f"unsupported configured award type {element['elementType']}")
-    reward = {"kind": kind, "id": int(element["elementID"]),
-              "num": int(counts[selected])}
+    category = pickup_types().get(pickup)
+    if category not in (2, 3, 4, 5, 6) or (category != 4 and scene["award"] <= 0):
+        return error
+    try:
+        rewards = roll_drop(pickup_reward_plan(scene, disposable), 1) if scene["award"] else []
+    except RewardConfigError as exc:
+        log.warning("adventure_pickup_rejected adventure_id=%s scene_id=%s reason=%s",
+                    adventure_id, scene["id"], exc)
+        return error
     result = await session.db.claim_adventure_cell(
-        session.char_id, adventure_id, floor, col, row, [reward])
+        session.char_id, adventure_id, floor, col, row, rewards)
     if result is None:
-        return 3079, Writer().u16(1).bytes()
-    awards = []
-    for encoded in result:
-        value = json.loads(encoded) if isinstance(encoded, str) else encoded
-        awards.append(json.dumps({"elementType": value["kind"],
-                                  "elementID": value["id"], "num": value["num"]},
-                                 separators=(",", ":")))
-    return 3079, Writer().u16(0).vector_strings(awards).bytes()
+        return error
+    awards, state = result
+    ack = 3079, Writer().u16(0).vector_strings(award_strings(awards)).bytes()
+    log.info("adventure_pickup char_id=%s adventure_id=%s floor=%s scene_id=%s event_id=%s category=%s replay=%s",
+             session.char_id, adventure_id, floor, scene["id"], pickup, category, state is None)
+    notices = reward_packets(state) if state is not None else []
+    return [*notices, ack] if notices else ack
 
 
 async def fire_adventure_events(session, payload: bytes):
@@ -402,6 +415,9 @@ async def commit_quest(session, payload: bytes):
 async def startup_empty_ack(session, msg_id: int, payload: bytes):
     entry = EMPTY_STARTUP_ACKS.get(msg_id)
     if entry is None:
-        return None
+        # Fail closed: a gameplay request the router did not map must still receive a
+        # failure ACK. Returning no answer leaves the client blocking in its request
+        # waiter forever, which stalls quest guidance and gameplay UI flows.
+        return UNHANDLED_REQUEST_FAILURE_ACK
     ack_id, make_body = entry
     return ack_id, make_body()

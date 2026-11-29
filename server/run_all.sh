@@ -20,6 +20,7 @@ if [[ "$profile" == local ]]; then
     # Interactive shells and service managers start from the same profile.
     unset DATABASE_URL MONSTER2_DRAW_CATALOG NEW_QUEST_INFO_PATH \
         VERSION_FILE GAME_HOST GAME_BIND HTTP_BIND GAME_PORT HTTP_PORT LOCAL_PAYMENT_SANDBOX PAYMENT_PROVIDER
+    LOCAL_SUPER_EVOLUTION_RELATION_OPTIONAL=1
     source ./config/local-play.env
 fi
 if [[ "$mode" != test && -f ".env.$mode" ]]; then
@@ -44,6 +45,7 @@ export LOCAL_UNLIMITED_ITEM_STORAGE="${LOCAL_UNLIMITED_ITEM_STORAGE:-0}"
 export LOCAL_UNLIMITED_SILVER="${LOCAL_UNLIMITED_SILVER:-0}" LOCAL_UNLIMITED_SILVER_PLAYER="${LOCAL_UNLIMITED_SILVER_PLAYER:-}"
 export LOCAL_MARKET_SHOP="${LOCAL_MARKET_SHOP:-0}"
 export LOCAL_NPC_ARENA="${LOCAL_NPC_ARENA:-0}"
+export LOCAL_SUPER_EVOLUTION_RELATION_OPTIONAL="${LOCAL_SUPER_EVOLUTION_RELATION_OPTIONAL:-0}"
 export LOCAL_ARENA_REPLAY_PROBE="${LOCAL_ARENA_REPLAY_PROBE:-0}"
 if [[ "$mode" == production && -z "${DATABASE_URL:+set}" ]]; then
     DATABASE_URL='postgresql://monster2@/monster2_db?host=/run/postgresql'
@@ -108,6 +110,7 @@ dirty=$(git status --porcelain --untracked-files=no)
 printf 'profile=%s mode=%s commit=%s dirty=%s source=%s http=%s:%s tcp=%s:%s advertised=%s:%s\n' \
     "$profile" "$mode" "$revision" "$([[ -z "$dirty" ]] && echo no || echo yes)" "$PWD" \
     "$HTTP_BIND" "$HTTP_PORT" "$GAME_BIND" "$GAME_PORT" "$GAME_HOST" "$GAME_PORT"
+"$python_bin" -B -c 'import sys, asyncpg, client_config; print(f"python={sys.executable} asyncpg={asyncpg.__file__} source_module={client_config.__file__}")'
 if "$doctor"; then exit 0; fi
 
 pids=()

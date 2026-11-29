@@ -16,7 +16,7 @@ from chest_config import chest_drop
 from client_config import CONFIG, ROOT, table
 from db.database import Database
 from local_draw import catalog_report
-from local_play import enabled
+from local_play import SUPER_EVOLUTION_RELATION_OPTIONAL, enabled
 from market_config import enabled_offers, local_offers
 from pet_evolution import inspect_catalog
 from quest_config import load_quests
@@ -112,7 +112,7 @@ def main():
     payment = payment_mode()
     report("local_features", {flag: enabled(flag) for flag in (
         "LOCAL_FREEDOM_MODE", "LOCAL_UNLIMITED_PET_STORAGE", "LOCAL_UNLIMITED_ITEM_STORAGE",
-        "LOCAL_UNLIMITED_SILVER", "LOCAL_MARKET_SHOP", "LOCAL_NPC_ARENA")})
+        "LOCAL_UNLIMITED_SILVER", "LOCAL_MARKET_SHOP", "LOCAL_NPC_ARENA", SUPER_EVOLUTION_RELATION_OPTIONAL)})
     path = os.environ["MONSTER2_DRAW_CATALOG"]
     try:
         report("gacha_catalog", catalog_report(path))

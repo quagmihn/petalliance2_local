@@ -5,7 +5,7 @@ from functools import cache
 from pathlib import Path
 
 from client_config import ROOT, table
-from pet_config import acquisition_skill_pools
+from pet_config import acquisition_skill_pools, displayed_pet_names
 from skill_config import skill_book
 
 ASSETS = ROOT / "apk_raw/unpacked/assets/res"
@@ -75,6 +75,8 @@ def expanded_pools(policy):
     if set(groups) != set(PET_CATEGORIES):
         raise ValueError("missing expanded Pet draw machines")
     pools = {}
+    templates = table("PokemonInfo")
+    names = displayed_pet_names()
     for machine, grades in groups.items():
         if {int(grade) for grade in grades} != PET_CATEGORIES[machine]:
             raise ValueError(f"invalid rarity buckets for machine {machine}")
@@ -83,7 +85,8 @@ def expanded_pools(policy):
         if machine == "2":
             pool.extend(spread(compatible_fashion_vouchers(), policy["supreme_fashion_weight"], "item_id"))
         for grade, weight in sorted(grades.items()):
-            pool.extend(spread(compatible_pets().get(int(grade), ()), weight, "pet_id"))
+            named = [uid for uid in compatible_pets().get(int(grade), ()) if templates[uid]["name"] in names]
+            pool.extend(spread(named, weight, "pet_id"))
         pools[machine] = pool
 
     by_class = policy["skill_class_weights"]

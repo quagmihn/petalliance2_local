@@ -5,6 +5,7 @@ import logging
 from client_config import table
 from handlers.inventory import inventory_packets
 from handlers.pet import pet_json
+from local_play import SUPER_EVOLUTION_RELATION_OPTIONAL, enabled
 from pet_config import is_star_material, json_value
 from pet_development import state, yoke_values
 from pet_evolution import branches, evolution_costs, is_super, new_skills, validate_route, weighted_choice
@@ -22,7 +23,9 @@ async def evolve(session, payload, ack_id):
         return failure
     try:
         result = await commit_evolution(session, uid, choice, protect_skin, super_evolution=ack_id == 728)
-    except (KeyError, ValueError) as exc:
+    except (KeyError, ValueError, IndexError) as exc:
+        # Fail closed with the failure ACK instead of letting catalog-shape errors
+        # escape: a crash would drop the TCP session and leave the client blocked.
         log.warning("evolution_rejected char_id=%s pet_uid=%s reason=%s", session.char_id, uid, exc)
         return failure
     if result is None:
@@ -48,8 +51,6 @@ async def related_pets(conn, char_id, pet, saved, species, super_evolution):
     config = species[pet["pet_template_id"]]
     allowed = set(config["yokeVec"])
     if super_evolution:
-        if pet["star"] != 5:
-            return None
         for key in allowed:
             required = plans[key]["pets"]
             slots = detail.get(str(key), ())
@@ -94,10 +95,18 @@ async def commit_evolution(session, uid, choice, protect_skin, *, super_evolutio
         route = validate_route(template, choice)
         saved = state(pet)
         if (pet["level"] < route["level"] or is_super(route) != super_evolution
+                or (super_evolution and pet["star"] != 5)
                 or saved.get("yoke", {}).get("bindTo")
                 or saved.get("evo_offer_session") == session_id):
             return None
-        helpers = await related_pets(conn, char_id, pet, saved, species, super_evolution)
+        bypass_relation = super_evolution and enabled(SUPER_EVOLUTION_RELATION_OPTIONAL)
+        if bypass_relation:
+            helpers = {row["pet_uid"]: row for row in await conn.fetch(
+                """SELECT * FROM pets WHERE char_id=$1
+                   AND development_json #>> '{yoke,bindTo}' = $2
+                   ORDER BY pet_uid FOR UPDATE""", char_id, str(uid))}
+        else:
+            helpers = await related_pets(conn, char_id, pet, saved, species, super_evolution)
         if helpers is None:
             return None
         outcome = weighted_choice([(entry["rate"], entry) for entry in route["EvoRateInfoVec"]])
@@ -142,7 +151,7 @@ async def commit_evolution(session, uid, choice, protect_skin, *, super_evolutio
 
         material_ids, helper_packets = [], []
         detail = saved.get("yoke", {}).get("yokeDetail", {})
-        if super_evolution and helpers:
+        if super_evolution and not bypass_relation and helpers:
             material_ids = sorted(helpers)
             # A captured helper can be consumed, but its encounter stays closed
             # and the historical capture attempt remains recorded.
@@ -157,7 +166,7 @@ async def commit_evolution(session, uid, choice, protect_skin, *, super_evolutio
             saved["yoke"] = {"yokeDetail": retained, "yokeValues": yoke_values(retained, helpers)}
         else:
             saved.pop("yoke", None)
-        if not super_evolution:
+        if not super_evolution or bypass_relation:
             kept_uids = {helper for slots in retained.values() for helper in slots}
             for helper_uid in helpers.keys() - kept_uids:
                 helper_state = state(helpers[helper_uid])
@@ -181,8 +190,8 @@ async def commit_evolution(session, uid, choice, protect_skin, *, super_evolutio
         # Verify snapshots in the transaction so a server-side data problem
         # cannot charge for a Pet that the current client cannot load.
         pet_json(updated)
-        log.info("pet_evolved char_id=%s uid=%s old=%s new=%s super=%s",
-                 char_id, uid, template, new_race, super_evolution)
+        log.info("pet_evolved char_id=%s uid=%s old=%s new=%s super=%s relation_optional=%s",
+                 char_id, uid, template, new_race, super_evolution, bypass_relation)
         return updated, helper_packets, material_ids, counts, wallet, offers
 
 

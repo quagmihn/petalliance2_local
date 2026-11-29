@@ -1,7 +1,8 @@
 {
   "1": [
-    {"item_id": 1, "count": 1, "weight": 7500},
-    {"item_id": 2, "count": 1, "weight": 2500}
+    {"item_id": 1, "count": 1, "weight": 6750},
+    {"item_id": 2, "count": 1, "weight": 2250},
+    {"pet_id": 16, "count": 1, "weight": 1000}
   ],
   "2": [
     {"item_id": 2, "count": 3, "weight": 6000},

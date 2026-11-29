@@ -182,13 +182,136 @@ class AdventureEconomyContracts(unittest.IsolatedAsyncioTestCase):
         group = 57
         info = table("MonstrosityInfo")[group]
         self.assertTrue(resolve_wild(group)[0]["canCatch"])
-        self.assertTrue(await self.db.start_adventure_battle(
-            self.char_id, self.session.session_id, adv, scene_id + 1, group,
-            battle_type=2, attempts=info["capture"]))
+        with patch("handlers.battle.scene_encounter", return_value=(group, None)):
+            fixture = await self.send(136, Writer().u32(2).u32(scene_id + 1).u32(0).bytes())
+        ack = Reader(fixture[-1][1])
+        self.assertEqual((ack.u16(), ack.u8()), (0, 1))
+        self.assertTrue(json.loads(ack.string())["canCatch"])
         target = info["petnumber"]
-        with patch("secrets.randbelow", return_value=0):
-            for _ in range(2):
-                got = await self.send(15, Writer().u32(target).u32(1).bytes())
-                self.assertEqual(Reader(got[-1][1]).u16(), 0)
+        request = Writer().u32(target).u32(1).bytes()
+        with patch("secrets.randbelow", return_value=99):
+            missed = await self.send(15, request)
+        miss = Reader(missed[-1][1])
+        self.assertEqual((miss.u16(), miss.u16()), (0, 2))
         self.assertEqual(await self.stack(1), 1)
+        with patch("secrets.randbelow", return_value=0):
+            got = await self.send(15, request)
+            self.assertEqual([msg for msg, _ in got], [112, 3141, 198])
+            self.session = Session(self.db)
+            self.session.char_id = self.char_id
+            replay = await self.send(15, request)
+            self.assertEqual([msg for msg, _ in replay], [112, 198])
+            self.assertEqual(got[-1], replay[-1])
+        self.assertEqual(await self.stack(1), 0)
         self.assertEqual(await self.db.pool.fetchval("SELECT count(*) FROM pets WHERE char_id=$1", self.char_id), 1)
+        attempts = await self.db.pool.fetch(
+            """SELECT caught FROM wild_battle_capture_attempts a JOIN tutorial_battle_sessions b USING (battle_id)
+               WHERE b.char_id=$1 ORDER BY attempt_no""", self.char_id)
+        self.assertEqual([row["caught"] for row in attempts], [False, True])
+        await self.db.pool.execute(
+            """INSERT INTO local_month_cards(char_id,package_id,expires_at)
+               SELECT $1, package, now()+interval '1 day' FROM unnest(ARRAY[10001,10002]) package""",
+            self.char_id)
+        for offset, expected in ((2, 4), (3, 3)):
+            with patch("handlers.battle.scene_encounter", return_value=(group, None)):
+                battle = await self.send(136, Writer().u32(2).u32(scene_id + offset).u32(0).bytes())
+            self.assertEqual(Reader(battle[-1][1]).u16(), 0)
+            self.assertEqual(await self.db.pool.fetchval(
+                "SELECT capture_attempts_remaining FROM tutorial_battle_sessions WHERE char_id=$1 "
+                "ORDER BY battle_id DESC LIMIT 1", self.char_id), expected)
+            await self.db.pool.execute(
+                "UPDATE local_month_cards SET expires_at=now()-interval '1 day' WHERE char_id=$1", self.char_id)
+
+    async def test_portal_condition_requires_its_separate_pickup_receipt(self):
+        adventure = 6
+
+        async def events():
+            entered = await self.send(2996, Writer().u32(adventure).bytes())
+            ack = Reader(entered[-1][1])
+            self.assertEqual((ack.u16(), ack.u32()), (0, adventure))
+            return {evt["sceneID"]: (evt["type"], evt["eventID"]) for evt in json.loads(ack.string())["events"]}
+
+        initial = await events()
+        self.assertEqual((initial[270], initial[271], initial[300]), ((21, 4), (21, 6), (7, 2)))
+        portal = Writer().u32(adventure).u8(1).u32(4).bytes()
+        pickup_event = Writer().u32(adventure).u8(1).u32(6).bytes()
+        self.assertEqual(await self.send(4, portal), [(5, b"\x01\x00")])
+        self.assertEqual(await self.send(4, pickup_event), [(5, b"\x01\x00")])
+        self.assertEqual(await self.send(2998, Writer().u32(1).u32(5).u32(6).bytes()), [(3079, b"\x01\x00")])
+        # An old event callback alone did not prove the reward was granted.
+        await self.db.pool.execute(
+            "INSERT INTO adventure_fired_events VALUES ($1,6,4,now()),($1,6,6,now())", self.char_id)
+        self.assertEqual((await events())[270], (21, 4))
+        self.assertEqual((await events())[271], (21, 6))
+        pickup = Writer().u32(2).u32(1).u32(1).bytes()
+        with patch("reward_config.secrets.randbelow", return_value=0):
+            result = await self.send(2998, pickup)
+        self.assertEqual([msg for msg, _ in result], [112, 3079])
+        ack = Reader(result[-1][1])
+        self.assertEqual((ack.u16(), ack.u8(), json.loads(ack.string())),
+                         (0, 1, {"elementType": "item", "elementID": 10004, "num": 1}))
+        self.assertEqual(await self.stack(10004), 1)
+        self.assertEqual(await self.send(4, portal), [(5, b"\x00\x00")])
+        self.session = Session(self.db)
+        self.session.char_id = self.char_id
+        resumed = await events()
+        self.assertEqual((resumed[270], resumed[271], resumed[300]), ((20, 7), (0, 0), (7, 2)))
+        self.assertEqual(await self.send(2998, pickup), [result[-1]])
+        self.assertEqual(await self.stack(10004), 1)
+
+    async def test_feature_pickup_is_saved_without_creating_bag_item(self):
+        await self.send(2996, Writer().u32(2).bytes())
+        request = Writer().u32(1).u32(4).u32(2).bytes()
+        for _ in range(2):
+            self.assertEqual(await self.send(2998, request), [(3079, b"\x00\x00\x00")])
+        self.assertEqual(await self.db.claimed_adventure_cells(self.char_id, 2), {(1, 4, 2)})
+        self.assertEqual(await self.db.pool.fetchval(
+            "SELECT count(*) FROM inventory WHERE char_id=$1", self.char_id), 0)
+        self.session = Session(self.db)
+        self.session.char_id = self.char_id
+        state = Reader((await self.send(2996, Writer().u32(2).bytes()))[-1][1])
+        self.assertEqual((state.u16(), state.u32()), (0, 2))
+        cell = next(evt for evt in json.loads(state.string())["events"] if evt["sceneID"] == 39)
+        self.assertEqual((cell["type"], cell["eventID"]), (0, 0))
+        await self.db.pool.execute(
+            "UPDATE characters SET game_values=jsonb_build_object('map_lock','4-0') WHERE char_id=$1",
+            self.char_id)
+        await self.db.pool.execute(
+            "INSERT INTO quests(char_id,quest_id,status,progress) VALUES($1,10008,1,'[1]'),($1,20000,0,'[0]')",
+            self.char_id)
+        quest = Writer().u32(20000).bytes()
+        self.assertEqual(await self.send(400, quest), [(726, b"\x01\x00")])
+        clear = await self.send(3082, Writer().u16(8).bytes())
+        self.assertEqual((clear[0][0], Reader(clear[0][1]).u16()), (2995, 0))
+        self.assertEqual(Reader((await self.send(400, quest))[0][1]).u16(), 0)
+        self.assertEqual(await self.db.pool.fetchval(
+            "SELECT game_values->>'map_lock' FROM characters WHERE char_id=$1", self.char_id), "5-0")
+
+    async def test_resume_uses_won_battle_and_restores_proven_crowns(self):
+        pet = await self.db.grant_pet(self.char_id, 1)
+        uid = pet["pet_uid"]
+        await self.db.pool.execute("UPDATE pets SET slot_index=0 WHERE pet_uid=$1", uid)
+        adventure = Writer().u32(1).bytes()
+        await self.send(2996, adventure)
+        await self.send(2998, Writer().u32(1).u32(5).u32(6).bytes())
+        trainer = Writer().u32(3).u32(15).u32(0).bytes()
+        self.assertEqual(Reader((await self.send(136, trainer))[-1][1]).u16(), 0)
+        result = await self.send(263, Writer().u16(1).vector_strings([f"{uid},10"]).bytes())
+        self.assertEqual((result[-1][0], Reader(result[-1][1]).u16()), (186, 0))
+
+        self.session = Session(self.db)
+        self.session.char_id = self.char_id
+        body = Reader((await self.send(2996, adventure))[-1][1])
+        self.assertEqual((body.u16(), body.u32()), (0, 1))
+        state = json.loads(body.string())
+        cells = {evt["sceneID"]: (evt["type"], evt["eventID"]) for evt in state["events"]}
+        self.assertEqual((cells[15], cells[30]), ((0, 0), (0, 0)))
+        self.assertEqual(state["restoredGoals"], [1, 0, 1])
+        self.assertEqual(Reader((await self.send(136, trainer))[-1][1]).u16(), 1)
+        clear = await self.send(3082, Writer().u16(8).bytes())
+        self.assertEqual((clear[0][0], Reader(clear[0][1]).u16()), (2995, 0))
+        self.assertEqual(await self.db.pool.fetchval(
+            "SELECT star_mask FROM character_adventure_clears WHERE char_id=$1 AND adventure_id=1",
+            self.char_id), 13)
+        await self.send(2996, adventure)
+        self.assertEqual(Reader((await self.send(136, trainer))[-1][1]).u16(), 0)

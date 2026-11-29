@@ -4,6 +4,9 @@ import zipfile
 import struct
 import base64
 from pathlib import Path
+from build_client_patch import (ADVENTURE_MAP, GACHA_VIEW, MONTH_CARD_VIEW, PET_EDUCATION,
+                                PET_EVOLUTION_ELIGIBILITY, patch_adventure_goals, patch_capture_month_card,
+                                patch_gacha_rules, patch_pet_education, patch_pet_evolution_eligibility)
 from decode_lua import decrypt, encrypt
 
 
@@ -65,7 +68,29 @@ def main():
                       help="overlay private-local access gates and safe storage UI on the Pet economy APK")
     mode.add_argument("--adventure-economy-overlay", action="store_true",
                       help="overlay sweep, obstacle, capture recovery and skill text Lua")
+    mode.add_argument("--gameplay-recovery-overlay", action="store_true",
+                      help="overlay Super Evolution, Adventure re-entry, capture and Pet draw fixes")
     args = p.parse_args()
+    if args.gameplay_recovery_overlay:
+        patches = {str(path): patch for path, patch in (
+            (PET_EDUCATION, patch_pet_education), (PET_EVOLUTION_ELIGIBILITY, patch_pet_evolution_eligibility),
+            (ADVENTURE_MAP, patch_adventure_goals), (MONTH_CARD_VIEW, patch_capture_month_card),
+            (GACHA_VIEW, patch_gacha_rules),
+        )}
+        with zipfile.ZipFile(args.input) as source, zipfile.ZipFile(args.output, "w") as output:
+            if not patches.keys() <= set(source.namelist()):
+                raise ValueError("the input APK is missing modules required by the gameplay overlay")
+            for info in source.infolist():
+                name = info.filename
+                if name.startswith("META-INF/") and name.rsplit(".", 1)[-1].upper() in {"RSA", "SF", "MF", "DSA", "EC"}:
+                    continue
+                if name in patches:
+                    plain = (Path("decoded_lua") / name).read_text(encoding="utf-8")
+                    data = b"XXTEA" + encrypt(patches[name](plain).encode(), b"kyopkm")
+                else:
+                    data = source.read(info)
+                output.writestr(info, data)
+        return
     if args.pet_economy_overlay:
         overlay = {
             "assets/src/GameMgr/Pet/PetEducationMgr.lua",

@@ -33,15 +33,23 @@ class QuestDB:
     async def current_adventure_id(self, char_id):
         return self.current_adventures.get(char_id)
 
+    async def latest_adventure_id(self, char_id):
+        return self.current_adventures.get(char_id)
+
     async def fired_adventure_event_ids(self, char_id, adventure_id):
+        return set()
+
+    async def claimed_adventure_cells(self, char_id, adventure_id):
+        return set()
+
+    async def completed_adventure_battle_cells(self, char_id, adventure_id):
         return set()
 
     async def claim_adventure_cell(self, char_id, adventure_id, floor, col, row, rewards):
         key = (char_id, adventure_id, floor, col, row)
         if key not in self.adventure_claims:
-            self.adventure_claims[key] = [json.dumps(reward, separators=(",", ":"))
-                                          for reward in rewards]
-        return self.adventure_claims[key]
+            self.adventure_claims[key] = rewards
+        return self.adventure_claims[key], None
 
     async def ensure_first_quest_for_level_one(self, char_id):
         self.ensure_called = char_id
@@ -296,6 +304,26 @@ class QuestProtocolTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((repeated_id, repeated.u16()), (3079, 0))
         self.assertEqual([repeated.string() for _ in range(repeated.u8())], awards)
         repeated.finish()
+
+    async def test_adventure_pickup_falls_back_to_latest_adventure(self):
+        # After a return to town and re-entry the client may resume awarding a
+        # retained adventure cell; the server must not strand the reward ACK.
+        await dispatch(self.session, 2996, Writer().u32(1).bytes())
+        self.session.db.current_adventures[self.session.char_id] = None
+        ack_id, body = await dispatch(self.session, 2998, Writer().u32(1).u32(5).u32(6).bytes())
+        self.assertEqual(ack_id, 3079)
+        r = Reader(body); self.assertEqual(r.u16(), 0)
+        awards = [r.string() for _ in range(r.u8())]; r.finish()
+        self.assertEqual([json.loads(award) for award in awards],
+                         [{"elementType": "g_cash", "elementID": 0, "num": 10}])
+
+    async def test_unhandled_gameplay_request_returns_failure_ack_instead_of_hanging(self):
+        # A client feature the server has no handler for must fail closed with a
+        # failure ACK; silence here leaves the guide task blocked forever.
+        ack_id, body = await dispatch(self.session, 999999, Writer().u16(1).bytes())
+        response = Reader(body)
+        self.assertEqual((ack_id, response.u16()), (0, 1))
+        response.finish()
 
     async def test_configured_commit_requires_persisted_objective_evidence(self):
         self.session.db.quests[10005] = {"status": 0, "progress": [0]}

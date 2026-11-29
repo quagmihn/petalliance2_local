@@ -12,8 +12,8 @@ from unittest.mock import patch
 
 from db.database import Database
 from game_socket import Session, dispatch, handle_client
-from local_draw import (catalog_audit, catalog_report, cooldowns, execute,
-                        load_catalog, startup_catalog, test_catalog)
+from local_draw import (GOLD_BALL_GRADES, catalog_audit, catalog_report, cooldowns,
+                        execute, load_catalog, parse_catalog, startup_catalog, test_catalog)
 from protocol import Reader, Writer, frame, xor_payload
 
 
@@ -30,20 +30,21 @@ class LocalDrawTests(unittest.IsolatedAsyncioTestCase):
             machine = machines[machine_id]
             self.assertEqual({pokemon(prize_id)["rare"] for kind, prize_id, _, _ in machine.prizes
                               if kind == "pet"}, expected)
-            self.assertEqual(sum(weight for _, _, _, weight in machine.prizes), 10_000)
+            total = sum(weight for _, _, _, weight in machine.prizes)
+            self.assertEqual(total, {1: 6150, 2: 2675, 3: 10000}[machine_id])
             with patch("local_draw.randbelow", side_effect=Random(machine_id).randrange):
                 sample = [award for _ in range(2_000) for award in machine.draw(10)]
             counts = Counter((a["elementType"], a["elementID"], a["num"]) for a in sample)
             self.assertEqual(len(counts), len(machine.prizes))
             for kind, prize_id, qty, weight in machine.prizes:
-                self.assertAlmostEqual(counts[kind, prize_id, qty] / 20_000, weight / 10_000, delta=0.012)
+                self.assertAlmostEqual(counts[kind, prize_id, qty] / 20_000, weight / total, delta=0.012)
         self.assertEqual({table("ItemInfo")[i]["itemType"] for _, i, _, _ in machines[3].prizes}, {1, 2})
         raw = json.loads(path.read_bytes())
         raw["machines"]["1"][0]["pet_id"] = 207
         with self.assertRaisesRegex(ValueError, "incompatible rarity"):
             parse_catalog(json.dumps(raw), complete=True)
 
-    def test_official_catalog_is_identical_in_test_play_and_production(self):
+    def test_same_catalog_has_same_policy_in_test_play_and_production(self):
         reports = []
         for mode, database in (("test", "monster2_test_db"), ("play", "monster2_play_db"),
                                ("production", "monster2_db")):
@@ -90,28 +91,27 @@ class LocalDrawTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaisesRegex(ValueError, "invalid local prize"):
                 load_catalog(str(config))
 
-    def test_target_draw_uses_the_resolved_normal_config_and_weights(self):
-        from client_config import table
+    def test_every_runtime_catalog_obeys_banner_reward_policy(self):
         from pet_config import pokemon
-        from reward_config import resolve_award_element
 
-        _, _, machines = startup_catalog("config/target_draw.json")
-        self.assertEqual(set(machines), set(table("CapsuleEggInfo")))
-        for machine_id, machine in machines.items():
-            group_id = table("CapsuleEggInfo")[machine_id]["normalEggAwardIndex"]
-            entries = table("CapsuleEggAwardInfo")[group_id]["awardInfoVec"]
-            expected = []
-            for entry in entries:
-                reward = resolve_award_element(entry["awardItemIndex"], entry["awardItemNum"])
-                if machine_id == 1 and reward["kind"] == "pet" and pokemon(reward["id"])["rare"] > 4:
-                    continue
-                expected.append((reward["kind"], reward["id"], reward["num"], entry["rate"]))
-            self.assertEqual(machine.prizes, tuple(expected))
-            self.assertEqual(sum(prize[3] for prize in machine.prizes),
-                             5800 if machine_id == 1 else 10000)
-        report = catalog_report("config/target_draw.json")
-        self.assertEqual(report["pool_rules"], "target-normal-independent")
-        self.assertEqual(report["tutorial"]["pet_id"], 45)
+        for name in ("local_draw", "local_play_draw", "expanded_play_draw"):
+            with self.subTest(name=name):
+                _, _, machines = startup_catalog(f"config/{name}.json")
+                self.assertEqual((machines[1].currency, machines[2].currency), ("gold", "diamond"))
+                self.assertLessEqual({i for kind, i, _, _ in machines[1].prizes if kind == "item"},
+                                     GOLD_BALL_GRADES.keys())
+                self.assertEqual({kind for kind, *_ in machines[2].prizes}, {"pet"})
+                for machine_id in (1, 2):
+                    machine = machines[machine_id]
+                    highest = max(pokemon(i)["rare"] for kind, i, _, _ in machine.prizes if kind == "pet")
+                    self.assertEqual(machine.pity_prizes, tuple(
+                        prize for prize in machine.prizes if (
+                            pokemon(prize[1])["rare"] if prize[0] == "pet" else GOLD_BALL_GRADES[prize[1]]
+                        ) == highest
+                    ))
+                self.assertFalse(machines[3].pity_prizes)
+        with self.assertRaisesRegex(ValueError, "no eligible Pet for the banner guarantee"):
+            startup_catalog("config/target_draw.json")
 
     def test_draw_catalog_rejects_templates_without_a_basic_attack(self):
         from local_draw import parse_catalog
@@ -146,7 +146,7 @@ class LocalDrawTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual([entry["elementID"] for entry in catalog[2].draw(count)],
                                  [templates[6]] * count)
                 roll.assert_called_with(10000)
-        with self.assertRaisesRegex(ValueError, "Gold rarity cap"):
+        with self.assertRaisesRegex(ValueError, "no eligible Pet for the banner guarantee"):
             parse_catalog(json.dumps({"1": pool[1:]}))
 
     async def test_tutorial_panda_is_atomic_and_resumes_after_legacy_draw(self):
@@ -214,6 +214,8 @@ class LocalDrawTests(unittest.IsolatedAsyncioTestCase):
                        AND awards @> '[{"elementType":"pet","elementID":45}]'""", char_id), 1)
                 self.assertEqual(await db.pool.fetchval(
                     "SELECT progress FROM quests WHERE char_id=$1 AND quest_id=10010", char_id), "[1]")
+                self.assertEqual(await db.pool.fetchval(
+                    "SELECT count(*) FROM local_draw_pity WHERE char_id=$1", char_id), 0)
                 relogin = Session(db)
                 ack_id, ack = await dispatch(relogin, 1684, Writer().i32(char_id).string(token).bytes())
                 self.assertEqual((ack_id, Reader(ack).i32()), (773, 0))
@@ -283,7 +285,7 @@ class LocalDrawTests(unittest.IsolatedAsyncioTestCase):
 
                 with tempfile.TemporaryDirectory() as tmp:
                     config = Path(tmp) / "local.json"
-                    config.write_text('{"2":[{"item_id":1,"count":2,"weight":1}]}')
+                    config.write_text('{"2":[{"pet_id":26,"count":1,"weight":1}]}')
                     with patch.dict(os.environ, {"GAME_ENV": "test", "MONSTER2_TEST_DRAW_CATALOG": str(config)}):
                         reader, writer = await connect()
                         try:
@@ -296,33 +298,40 @@ class LocalDrawTests(unittest.IsolatedAsyncioTestCase):
                                 (0, "", 0, 0),
                             )
                             bulletins.finish()
-                            with patch.dict(os.environ, {"MONSTER2_DRAW_CATALOG": "config/local_draw.json"}):
+                            with (patch.dict(os.environ, {"MONSTER2_DRAW_CATALOG": "config/local_draw.json"}),
+                                  patch("local_draw.randbelow", return_value=0)):
                                 await send(writer, 1392, Writer().raw(bytes.fromhex("0100010001000000")))
+                                self.assertEqual((await receive(reader, 1561)).u16(), 1)
+                                await send(writer, 1392, Writer().raw(bytes.fromhex("0100010001000000"))
+                                           .string(secrets.token_hex(12)))
                                 self.assertEqual((await receive(reader, 112)).u8(), 1)
                                 self.assertEqual(json.loads((await receive(reader, 473)).string())["diamond"], 3000)
                                 legacy = await receive(reader, 1561)
                                 self.assertEqual((legacy.u16(), legacy.u8()), (0, 1))
                                 legacy.string()
                                 legacy.finish()
-                                await send(writer, 1392, Writer().raw(bytes.fromhex("0100010001000000")))
+                                await send(writer, 1392, Writer().raw(bytes.fromhex("0100010001000000"))
+                                           .string(secrets.token_hex(12)))
                                 self.assertEqual((await receive(reader, 1561)).u16(), 390)
                             # Isolate the deterministic fixture's inventory and history.
                             await db.pool.execute("DELETE FROM inventory WHERE char_id=$1", char_id)
                             await db.pool.execute("DELETE FROM local_draw_history WHERE char_id=$1", char_id)
-                            for choice, free, size, inventory, balance in (
-                                (1, 1, 1, 2, 3000), (1, 0, 1, 4, 2712), (2, 0, 10, 24, 124),
+                            for choice, free, size, balance in (
+                                (1, 1, 1, 3000), (1, 0, 1, 2712), (2, 0, 10, 124),
                             ):
-                                await send(writer, 1392, Writer().u16(2).u16(choice).u16(free).u16(0))
-                                sync = await receive(reader, 112)
-                                self.assertEqual(sync.u8(), 1)
-                                self.assertEqual(json.loads(sync.string()), {"itemID": 1, "num": inventory})
+                                operation = secrets.token_hex(12)
+                                await send(writer, 1392, Writer().u16(2).u16(choice).u16(free).u16(0).string(operation))
+                                for _ in range(size):
+                                    sync = await receive(reader, 3141)
+                                    synced_uid = sync.u64()
+                                    self.assertEqual(json.loads(sync.string())["objID"], synced_uid)
                                 self.assertEqual(json.loads((await receive(reader, 473)).string())["diamond"], balance)
                                 ack = await receive(reader, 1561)
                                 self.assertEqual((ack.u16(), ack.u8()), (0, size))
                                 for _ in range(size):
-                                    self.assertEqual(json.loads(ack.string()), {
-                                        "elementType": "item", "elementID": 1, "num": 2,
-                                    })
+                                    award = json.loads(ack.string())
+                                    self.assertEqual((award["elementType"], award["elementID"], award["num"]),
+                                                     ("pet", 26, 1))
                                 ack.finish()
                                 # Real Supreme client sends this blocking
                                 # request after rendering a successful result.
@@ -333,11 +342,11 @@ class LocalDrawTests(unittest.IsolatedAsyncioTestCase):
                                 if choice == 1 and not free:
                                     # Enough funds to pay twice. A fast retry
                                     # still produces only one paid draw.
-                                    await send(writer, 1392, Writer().u16(2).u16(1).u16(0).u16(0))
+                                    await send(writer, 1392, Writer().u16(2).u16(1).u16(0).u16(0).string(operation))
                                     self.assertEqual((await receive(reader, 1561)).u16(), 1)
 
                             for free, code in ((1, 390), (0, 1)):
-                                await send(writer, 1392, Writer().u16(2).u16(1).u16(free).u16(0))
+                                await send(writer, 1392, Writer().u16(2).u16(1).u16(free).u16(0).string(secrets.token_hex(12)))
                                 self.assertEqual((await receive(reader, 1561)).u16(), code)
                             await send(writer, 1573, Writer())
                             cooldowns = await receive(reader, 1526)
@@ -354,11 +363,8 @@ class LocalDrawTests(unittest.IsolatedAsyncioTestCase):
                         try:
                             await send(writer, 1684, Writer().i32(char_id).string(token))
                             self.assertEqual((await receive(reader, 773)).i32(), 0)
-                            await send(writer, 59, Writer())
-                            self.assertEqual((await receive(reader, 37)).u16(), 0)
-                            sync = await receive(reader, 112)
-                            self.assertEqual(sync.u8(), 1)
-                            self.assertEqual(json.loads(sync.string()), {"itemID": 1, "num": 24})
+                            self.assertEqual(await db.pool.fetchval(
+                                "SELECT count(*) FROM pets WHERE char_id=$1", char_id), 12)
                         finally:
                             writer.close()
                             await writer.wait_closed()
@@ -390,7 +396,117 @@ class LocalDrawTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(awards, [{"elementType": "pet", "elementID": 26, "num": 1, "detail": pets[0]}])
             self.assertEqual(await db.pool.fetchval(
                 "SELECT pet_template_id FROM pets WHERE char_id=$1 AND pet_uid=$2", char_id, pet["objID"]), 26)
-            self.assertEqual(await db.pool.fetchval("SELECT count(*) FROM pets WHERE char_id=$1", char_id), 1)
+            self.assertEqual(await db.pool.fetchval("SELECT count(*) FROM pets WHERE char_id=$1", char_id), 13)
+        finally:
+            if account_id is not None:
+                await db.pool.execute("DELETE FROM accounts WHERE user_id=$1", account_id)
+            await db.close()
+
+    async def test_banner_pity_transaction_through_tcp_and_reconnect(self):
+        dsn = os.getenv("TEST_DATABASE_URL")
+        if not dsn:
+            self.skipTest("TEST_DATABASE_URL required")
+        db = await Database.connect(dsn)
+        account_id = None
+        try:
+            self.assertEqual(await db.pool.fetchval("SELECT current_database()"), "monster2_test_db")
+            await db.initialize()
+            token = secrets.token_hex(20)
+            account_id = await db.pool.fetchval(
+                "INSERT INTO accounts(username,token) VALUES($1,$1) RETURNING user_id", token)
+            char_id = await db.pool.fetchval(
+                """INSERT INTO characters(account_id,world_id,name,level,gold,diamond,game_values)
+                   VALUES($1,1,$2,70,5000000,3000,'{"qa_independent":true}') RETURNING char_id""",
+                account_id, "PityQA-" + token[:12])
+            await db.pool.execute(
+                """INSERT INTO local_draw_history
+                   (char_id,machine_id,draw_count,is_free,draw_day,currency,cost,awards,created_at)
+                   VALUES($1,1,10,false,0,'gold',1,'[]',now()-interval '1 day')""", char_id)
+
+            async def misses():
+                return dict(await db.pool.fetch(
+                    "SELECT machine_id,misses FROM local_draw_pity WHERE char_id=$1", char_id))
+
+            async def handle(reader, writer):
+                await handle_client(reader, writer, db)
+
+            catalog = "config/expanded_play_draw.json"
+            machines = startup_catalog(catalog)[2]
+            gold_top = sum(weight for _, _, _, weight in machines[1].prizes[:-1])
+            with (patch.dict(os.environ, {"GAME_ENV": "test", "MONSTER2_DRAW_CATALOG": catalog}),
+                  patch("local_draw.randbelow", return_value=0) as roll):
+                async with await asyncio.start_server(handle, "127.0.0.1", 0) as server:
+                    port = server.sockets[0].getsockname()[1]
+
+                    async def login():
+                        reader, writer = await asyncio.open_connection("127.0.0.1", port)
+                        await send(writer, 1684, Writer().i32(char_id).string(token))
+                        self.assertEqual((await receive(reader, 773)).i32(), 0)
+                        return reader, writer
+
+                    async def draw(reader, writer, banner, *, count=1, free=0, key=None, error=0):
+                        request = Writer().u16(banner).u16(1 if count == 1 else 2).u16(free).u16(0)
+                        await send(writer, 1392, request.string(key or secrets.token_hex(12)))
+                        while True:
+                            size, msg = struct.unpack("<HH", await asyncio.wait_for(reader.readexactly(4), 3))
+                            ack = Reader(await asyncio.wait_for(reader.readexactly(size - 4), 3))
+                            if msg == 1561:
+                                break
+                            self.assertIn(msg, (112, 473, 3141))
+                        self.assertEqual(ack.u16(), error)
+                        results = [json.loads(ack.string()) for _ in range(ack.u8())] if not error else []
+                        ack.finish()
+                        self.assertEqual(len(results), count if not error else 0)
+                        return [(award["elementType"], award["elementID"]) for award in results]
+
+                    reader, writer = await login()
+                    try:
+                        self.assertEqual(await misses(), {})
+                        await draw(reader, writer, 1, free=1)
+                        self.assertEqual(await misses(), {1: 1})
+                        await draw(reader, writer, 1, free=1, error=390)
+                        await draw(reader, writer, 2, free=1)
+                        await draw(reader, writer, 1, count=10)
+                        for _ in range(7):
+                            await draw(reader, writer, 1)
+                        self.assertEqual(await misses(), {1: 18, 2: 1})
+                        self.assertEqual(await draw(reader, writer, 1), [("item", 2)])
+                        self.assertEqual(await misses(), {1: 19, 2: 1})
+                        key = secrets.token_hex(12)
+                        guaranteed = machines[1].pity_prizes[0]
+                        self.assertEqual(await draw(reader, writer, 1, key=key), [guaranteed[:2]])
+                        self.assertEqual(await misses(), {1: 0, 2: 1})
+                        await draw(reader, writer, 1, key=key, error=1)
+                    finally:
+                        writer.close()
+                        await writer.wait_closed()
+
+                    reader, writer = await login()
+                    try:
+                        state_sql = """SELECT gold,diamond,(SELECT count(*) FROM local_draw_history
+                                       WHERE char_id=$1) AS draws,(SELECT count(*) FROM pets
+                                       WHERE char_id=$1) AS pets FROM characters WHERE char_id=$1"""
+                        before = await db.pool.fetchrow(state_sql, char_id)
+                        await draw(reader, writer, 1, key=key, error=1)
+                        self.assertEqual(await db.pool.fetchrow(state_sql, char_id), before)
+                        await draw(reader, writer, 1, count=10)
+                        for _ in range(5):
+                            await draw(reader, writer, 1)
+                        results = await draw(reader, writer, 1, count=10)
+                        self.assertEqual(results, [("item", 2)] * 4 + [guaranteed[:2]] + [("item", 2)] * 5)
+                        self.assertEqual(await misses(), {1: 5, 2: 1})
+                        with patch("local_draw.randbelow", return_value=gold_top):
+                            self.assertIn((await draw(reader, writer, 1))[0], [p[:2] for p in machines[1].pity_prizes])
+                        self.assertEqual(await misses(), {1: 0, 2: 1})
+                        await db.pool.execute("UPDATE characters SET diamond=0 WHERE char_id=$1", char_id)
+                        before = await db.pool.fetchrow(state_sql, char_id)
+                        await draw(reader, writer, 2, error=1)
+                        self.assertEqual(await misses(), {1: 0, 2: 1})
+                        self.assertEqual(await db.pool.fetchrow(state_sql, char_id), before)
+                        self.assertGreater(roll.call_count, 20)
+                    finally:
+                        writer.close()
+                        await writer.wait_closed()
         finally:
             if account_id is not None:
                 await db.pool.execute("DELETE FROM accounts WHERE user_id=$1", account_id)

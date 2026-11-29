@@ -97,6 +97,14 @@ class SystemMilestone(unittest.IsolatedAsyncioTestCase):
                                            helper["pet_uid"], json.dumps({"yoke": {"bindTo": uid}}))
         await self.db.pool.execute("UPDATE pets SET development_json=$2::jsonb WHERE pet_uid=$1",
                                    uid, json.dumps({"yoke": {"yokeDetail": detail}, "hpx": 5}))
+        await self.db.pool.execute("UPDATE pets SET star=4 WHERE pet_uid=$1", helpers[-1])
+        self.assertEqual(await self.send(729, request), [(728, b"\x01\x00")])
+        self.assertEqual((await self.stack(10), await self.stack(136)), (51, 51))
+        self.assertEqual(await self.db.pool.fetchval("SELECT gold FROM characters WHERE char_id=$1",
+                                                   self.char_id), 5000001)
+        self.assertEqual(await self.db.pool.fetchval("SELECT count(*) FROM pets WHERE char_id=$1",
+                                                   self.char_id), 1 + len(helpers))
+        await self.db.pool.execute("UPDATE pets SET star=5 WHERE pet_uid=$1", helpers[-1])
         result = await self.send(729, request)
         reply = Reader(dict(result)[728])
         self.assertEqual((reply.u16(), reply.u32(), reply.u32()), (0, uid, 20003))
@@ -104,7 +112,63 @@ class SystemMilestone(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.stack(10), await self.stack(136)), (1, 1))
         self.assertEqual(tuple(await self.db.pool.fetchrow(
             "SELECT pet_template_id,level,star,slot_index FROM pets WHERE pet_uid=$1", uid)), (20003, 61, 0, 0))
+        self.assertEqual(await self.db.pool.fetchval("SELECT gold FROM characters WHERE char_id=$1",
+                                                   self.char_id), 1)
         self.assertEqual(await self.db.pool.fetchval("SELECT count(*) FROM pets WHERE char_id=$1", self.char_id), 1)
+
+    async def test_private_super_evolution_preserves_helpers_and_costs_for_shared_routes(self):
+        from unittest.mock import patch
+
+        from pet_evolution import evolution_costs, validate_route
+
+        flags = {"MONSTER2_LAUNCH_PROFILE": "test", "LOCAL_PAYMENT_SANDBOX": "1",
+                 "PAYMENT_PROVIDER": "local", "LOCAL_SUPER_EVOLUTION_RELATION_OPTIONAL": "1"}
+        for slot, (source, target) in enumerate(((208, 20003), (223, 20017))):
+            pet = await insert_owned_pet(self.db.pool, self.char_id, source, level=54, slot=slot)
+            uid = pet["pet_uid"]
+            helper = await insert_owned_pet(self.db.pool, self.char_id, 67, star=2)
+            await self.db.pool.execute(
+                "UPDATE pets SET development_json=$2::jsonb WHERE pet_uid=$1",
+                helper["pet_uid"], json.dumps({"yoke": {"bindTo": uid}, "hpx": 3}))
+            costs = evolution_costs(validate_route(source, 1))
+            gold = costs[1, 0]
+            for (kind, key), amount in costs.items():
+                if kind == 3:
+                    await self.db.grant_item(self.char_id, key, amount)
+            await self.db.pool.execute("UPDATE characters SET gold=$2 WHERE char_id=$1", self.char_id, gold)
+            request = Writer().u32(uid).u16(1).u8(0).bytes()
+            failure = [(728, b"\x01\x00")]
+            with patch.dict("os.environ", flags):
+                await self.db.pool.execute("UPDATE pets SET star=5 WHERE pet_uid=$1", uid)
+                self.assertEqual(await self.send(729, request), failure)
+                await self.db.pool.execute("UPDATE pets SET level=55,star=4,exp=1234 WHERE pet_uid=$1", uid)
+                self.assertEqual(await self.send(729, request), failure)
+                await self.db.pool.execute("UPDATE pets SET star=5 WHERE pet_uid=$1", uid)
+                await self.db.pool.execute("UPDATE characters SET gold=gold-1 WHERE char_id=$1", self.char_id)
+                self.assertEqual(await self.send(729, request), failure)
+                await self.db.pool.execute("UPDATE characters SET gold=gold+1 WHERE char_id=$1", self.char_id)
+                await self.db.pool.execute(
+                    "UPDATE inventory SET count=count-1 WHERE char_id=$1 AND item_id=10", self.char_id)
+                self.assertEqual(await self.send(729, request), failure)
+                self.assertEqual(await self.stack(10), 49)
+                await self.db.grant_item(self.char_id, 10, 1)
+                with patch.dict("os.environ", {"MONSTER2_LAUNCH_PROFILE": "production"}):
+                    self.assertEqual(await self.send(729, request), failure)
+                result = await self.send(729, request)
+                reply = Reader(dict(result)[728])
+                self.assertEqual((reply.u16(), reply.u32(), reply.u32()), (0, uid, target))
+                self.assertNotIn(3138, dict(result))
+                self.assertEqual(await self.send(729, request), failure)
+            evolved = await self.db.pool.fetchrow("SELECT * FROM pets WHERE pet_uid=$1", uid)
+            self.assertEqual(tuple(evolved[key] for key in
+                             ("pet_template_id", "level", "star", "exp", "slot_index")),
+                             (target, 55, 0, 1234, slot))
+            self.assertEqual(evolved["skills_json"], pet["skills_json"])
+            self.assertEqual(json.loads(await self.db.pool.fetchval(
+                "SELECT development_json FROM pets WHERE pet_uid=$1", helper["pet_uid"])), {"hpx": 3})
+            self.assertEqual(await self.stack(10), 0)
+            self.assertEqual(await self.db.pool.fetchval(
+                "SELECT gold FROM characters WHERE char_id=$1", self.char_id), 0)
 
     async def test_story_drop_only_award_fails_atomically_then_commits_once(self):
         # A persisted, completed objective is required before a story claim.

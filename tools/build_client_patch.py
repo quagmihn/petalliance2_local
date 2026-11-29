@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 from pathlib import Path
+import sys
 
 from decode_lua import encrypt
 
@@ -31,6 +32,169 @@ PATCHES = {
     ),
 }
 
+GACHA_VIEW = Path("assets/src/GameMgr/Item/GachaViewMgr.lua")
+SERVER_IP = Path("assets/src/Net/ServerIPMrg.lua")
+ADVENTURE_MAP = Path("assets/src/GameMgr/Map/SearchingMapMgr.lua")
+PET_EDUCATION = Path("assets/src/GameMgr/Pet/PetEducationMgr.lua")
+PET_EVOLUTION_ELIGIBILITY = Path("assets/src/GameMgr/Pet/PetEducationMgrC.lua")
+MONTH_CARD_VIEW = Path("assets/src/GameMgr/Item/PurchaseViewMgr.lua")
+
+
+def patch_gacha_rules(source: str) -> str:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "server"))
+    from local_draw import PITY_LIMIT
+
+    for banner in (1, 2):
+        label = f"descLabel{banner}:setString"
+        old = f'{label}("LOCAL PRIZE POOL")'
+        new = f'{label}("TOP GRADE BY DRAW {PITY_LIMIT}")'
+        if source.count(old) != 1:
+            raise ValueError(f"expected one rule label for Pet banner {banner}")
+        source = source.replace(old, new, 1)
+    return source
+
+
+def patch_adventure_goals(source: str) -> str:
+    updates = {
+        '    local tbl = cjson.decode(str)\n    if tbl["advID"]':
+            '    local tbl = cjson.decode(str)\n    SearchingMapMgr.restoredGoals = tbl["restoredGoals"] or {}\n'
+            '    if tbl["advID"]',
+        '        SearchingMapMgr.GoalTable["goal"..i] = clone(tbl)':
+            '''        local key = "goal"..i
+        local restored = tonumber((SearchingMapMgr.restoredGoals or {})[i]) or 0
+        if restored > 0 and tbl.goal > 0 then
+            tbl.count = math.min(restored, tbl.goal)
+            if tbl.count == tbl.goal then
+                tbl.clear = true
+                AdvStarMgr.setStarRecordByKey(key)
+                AdvStarMgr.updateClearedStarNum(1)
+            end
+        end
+        SearchingMapMgr.GoalTable[key] = clone(tbl)''',
+    }
+    for old, new in updates.items():
+        if source.count(old) != 1:
+            raise ValueError("expected one Adventure goal restoration anchor")
+        source = source.replace(old, new, 1)
+    return source
+
+
+def patch_pet_education(source: str) -> str:
+    updates = {
+        "    local petHeight = BattleCANI.petbody.get(pokeID).headUD":
+            "    local petBody = BattleCANI.petbody.get(pokeID)\n"
+            "    local petHeight = tonumber(petBody and petBody.headUD) or 0",
+        "if true == PetEducationMgr.getPetCanEvolution(petInfo) then":
+            "if PetEducationMgr.getPetCanEvolution(petInfo, selectedEvolutionPetIndex) then",
+        'CSResourceMgr.setLabelStringByNode(needResName, "superevo6")\n\t\tneedResName:setPositionX(needResName:getPositionX() + 100)':
+            '''if petInfo.localSuperEvolutionRelationOptional == true then
+            CSResourceMgr.setLabelStringByNode(needResName, "Materials (5-star main Pet)")
+        else
+            CSResourceMgr.setLabelStringByNode(needResName, "superevo6")
+            needResName:setPositionX(needResName:getPositionX() + 100)
+        end''',
+        '            DialogBoxMgr.showSmallDialogBox(SceneMgr.getRunningScene, 2, "superevo4", function ()':
+            '''            local optional = petInfo.localSuperEvolutionRelationOptional == true
+            local confirmation = optional and "Super evolve using the displayed materials and Gold?" or "superevo4"
+            DialogBoxMgr.showSmallDialogBox(SceneMgr.getRunningScene, 2, confirmation, function ()''',
+        "                    if false == PetEducationMgr.checkIsFullYoke(petInfo) then":
+            "                    if not optional and not PetEducationMgr.checkIsFullYoke(petInfo) then",
+        "if true == PetEducationMgr.checkYokeHasEquipment(petInfo) then":
+            "if not optional and PetEducationMgr.checkYokeHasEquipment(petInfo) then",
+        "                    sendEvolution(true)":
+            """                    if PetEducationMgr.getPetCanEvolution(petInfo, selectedEvolutionPetIndex) then
+                        sendEvolution(true)
+                    end""",
+        "if yokeFiveStarInfo.star == 5 then":
+            "if yokeFiveStarInfo and yokeFiveStarInfo.star == 5 then",
+        "if PetEquipmentMgr.isPetEquiped(yokeEquipmentInfo) then":
+            "if yokeEquipmentInfo and PetEquipmentMgr.isPetEquiped(yokeEquipmentInfo) then",
+        '    CSResourceMgr.clickEventBindingByNode(btnLock, function ()\n        local function changeLockState()':
+            '''    CSResourceMgr.clickEventBindingByNode(btnLock, function ()
+        local route = evoInfo.PetEvoLevelInfoVec[selectedEvolutionPetIndex]
+        if not PetEducationMgr.btnBodyLockState and ((tonumber(petInfo.skin) or 0) < 1 or
+                PetEducationMgr.getEvolutionSkinID(petInfo, route.EvoRateInfoVec[1].newRace) == 0) then
+            return
+        end
+        local function changeLockState()''',
+        "bProtectSkin = PetEducationMgr.btnBodyLockState == false and 0 or 1":
+            '''bProtectSkin = PetEducationMgr.btnBodyLockState == true and
+                        (tonumber(petInfo.skin) or 0) > 0 and
+                        PetEducationMgr.getEvolutionSkinID(petInfo,
+                            evoInfo.PetEvoLevelInfoVec[selectedEvolutionPetIndex].EvoRateInfoVec[1].newRace) > 0
+                        and 1 or 0''',
+    }
+    for old, new in updates.items():
+        if source.count(old) != 1:
+            raise ValueError(f"expected one Pet education anchor: {old}")
+        source = source.replace(old, new, 1)
+    return source
+
+
+def patch_pet_evolution_eligibility(source: str) -> str:
+    start = source.index("function PetEducationMgr.getPetCanEvolution(")
+    end = source.index("function PetEducationMgr.showPetEvolutionChangeSkillUI(", start)
+    return source[:start] + '''function PetEducationMgr.getPetCanEvolution(petInfo, selected)
+    local evoInfo = PokemonInfo.getPetEvoInfoByID(petInfo.pokeID)
+    if not evoInfo or (petInfo.yoke and petInfo.yoke.bindTo) then
+        return false
+    end
+    for index, route in ipairs(evoInfo.PetEvoLevelInfoVec) do
+        if (not selected or selected == index) and petInfo.level >= route.level then
+            local super = route.EvoRateInfoVec[1].newRace >= 20000
+            local qualifies = not super or (petInfo.star == 5 and (
+                petInfo.localSuperEvolutionRelationOptional == true or (
+                    PetEducationMgr.checkIsFullYoke(petInfo) and
+                    not PetEducationMgr.checkYokeHasEquipment(petInfo))))
+            if qualifies then
+                for _, id in ipairs(route.stageCons) do
+                    local item = ItemInfo.getConsumeElementInfoById(id)
+                    local have = 0
+                    if item.elementType == 1 then
+                        have = CharInfo.getGCash()
+                    elseif item.elementType == 2 then
+                        have = CharInfo.getMCash()
+                    elseif item.elementType == 3 then
+                        have = ItemInfo.getCharItemNum(item.elementID)
+                    end
+                    if have < item.num then
+                        qualifies = false
+                        break
+                    end
+                end
+                if qualifies then
+                    return true
+                end
+            end
+        end
+    end
+    return false
+end
+
+''' + source[end:]
+
+
+def patch_capture_month_card(source: str) -> str:
+    old = '''function PurchaseViewMgr.getMonthCardInfo()
+    if #monthCardInfo > 0 then
+        return true
+    else
+        return false
+    end
+end'''
+    new = '''function PurchaseViewMgr.getMonthCardInfo()
+    local now = CharInfo.getServerTime()
+    for _, card in ipairs(monthCardInfo) do
+        if card.endTime > now then
+            return true
+        end
+    end
+    return false
+end'''
+    if source.count(old) != 1:
+        raise ValueError("expected one capture month card anchor")
+    return source.replace(old, new, 1)
+
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
@@ -39,15 +203,27 @@ def main() -> int:
     parser.add_argument("--key", default="kyopkm")
     parser.add_argument("--sign", default="XXTEA")
     args = parser.parse_args()
-    for rel, (old, new) in PATCHES.items():
+    client_updates = {GACHA_VIEW: patch_gacha_rules, ADVENTURE_MAP: patch_adventure_goals,
+                      PET_EDUCATION: patch_pet_education, PET_EVOLUTION_ELIGIBILITY: patch_pet_evolution_eligibility,
+                      MONTH_CARD_VIEW: patch_capture_month_card}
+    for rel in (*PATCHES, *client_updates):
         source = args.source / rel.relative_to("assets/src")
         text = source.read_text(encoding="utf-8")
-        if text.count(old) != 1:
-            raise SystemExit(f"expected one patch anchor in {rel}; found {text.count(old)}")
-        patched = text.replace(old, new, 1).encode("utf-8")
+        if rel in client_updates:
+            try:
+                text = client_updates[rel](text)
+            except ValueError as exc:
+                raise SystemExit(f"{rel}: {exc}") from exc
+        else:
+            old, new = PATCHES[rel]
+            if text.count(old) == 1:
+                text = text.replace(old, new, 1)
+            elif not (rel == SERVER_IP and 'local http = "http://192.168.240.1:8080"' in text
+                      and 'local gameServerAddress = {{"192.168.240.1", 5568}}' in text):
+                raise SystemExit(f"expected one patch anchor in {rel}; found {text.count(old)}")
         target = args.output / rel.relative_to("assets/src")
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(args.sign.encode() + encrypt(patched, args.key.encode()))
+        target.write_bytes(args.sign.encode() + encrypt(text.encode("utf-8"), args.key.encode()))
         print(f"wrote {target}")
     return 0
 
