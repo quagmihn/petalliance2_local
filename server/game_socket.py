@@ -169,6 +169,7 @@ class Session:
         self.local_market_quotes = set()
         self.stamina_quote = None
         self.daily_entries = None
+        self.arena_battle = None
 
 
 async def dispatch(session: Session, msg_id: int, payload: bytes) -> tuple[int, bytes] | None:

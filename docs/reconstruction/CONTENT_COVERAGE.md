@@ -54,3 +54,7 @@ ID. Missing asset paths are tracked independently. Definition counts include
 records whose gameplay remains unverified.
 
 [Checkpoint and runtime evidence](EXECUTION_CHECKPOINT.md)
+
+## 2026-11-29 note
+
+- No new broad pet/skill/equipment content catalog was marked complete in this session. P3/P4/P5/P9 require source-indexed evidence and runtime validation before coverage can increase.

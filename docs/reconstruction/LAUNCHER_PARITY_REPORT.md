@@ -13,6 +13,28 @@ Startup records Git commit, both database pools, listener addresses, the
 expected Android package and hash, and the resolved content hashes. It
 fails for occupied ports without stopping the listening process.
 
+## 2026-11-28 · Connection recovery after stale listener mixup
+
+The client was stuck at the start screen with the
+"Your network is unstable" message. The live listeners on the Waydroid bridge
+were leftovers from a `server/run_all.sh test` process:
+
+- HTTP `192.168.240.1:18080` (`http_gateway.py` PID 58561)
+- TCP `192.168.240.1:15568` (`game_socket.py` PID 58562)
+
+Both served the isolated `monster2_test_db`, while the official local profile
+expects HTTP `192.168.240.1:8080` and TCP `192.168.240.1:5568 against
+`monster2_db`.
+
+After stopping only those stale processes and starting `./server/run_all.sh`
+again, the doctor run passed, the launcher served HTTP 8080 / TCP 5568 on the
+Waydroid bridge, and a cold Waydroid relaunch of `com.petalliance2.sea` reached
+a fully acknowledged login (platform login, device bind, client info, device
+login, pet query) followed by successful gameplay ACKs. Details and evidence
+live in [CONNECTION_FAILURE_ROOT_CAUSE.md](CONNECTION_FAILURE_ROOT_CAUSE.md).
+
+[Current parity evidence](EXECUTION_CHECKPOINT.md)
+
 ## Acceptance on 2026-11-25
 
 Run A launched `server/run_all.sh` as the official user service. Run B
@@ -95,3 +117,26 @@ The active official invocation is `./server/run_all.sh` from `/home/quagmihn/Pro
 | Effective Gacha pool SHA256 | `a145820735be48148e59543dfee6e4cce7fc6fa52a1329f793f8ec0de33ac677` |
 
 The backup and isolated restore preceded the additive Pet training and Relation column. For rollback, restart the previous server revision with the same configuration and leave the additive column in place to retain any new Pet progression. If an individual data correction is necessary, use a targeted transaction against the recorded affected rows. The safety evidence is in `artifacts/arena-missions-20261127/`.
+
+## 2026-11-29 P0/P1 runtime check
+
+- `server/run_all.sh` unchanged in this session; `bash -n server/run_all.sh` OK.
+- `./server/run_all.sh doctor` PASS (DB `monster2_db`, role `monster2`, HTTP `192.168.240.1:8080`, TCP `192.168.240.1:5568`, APK hash match, local payment).
+- Official launcher remained the only runtime used for checks; no second server implementation started.
+
+## 2026-11-29 · Super Evolution and Adventure runtime
+
+- The authoritative launcher was restarted from `/home/quagmihn/Project/monster2_rebuild/server/run_all.sh local` on commit `dc14300741eff14e8c871440f1d9c74f78c2da16`. It runs under the transient user unit `monster2-local-20261129.service`. Startup recorded the canonical server directory, `/usr/bin/python`, asyncpg 0.31.0 and the canonical `server/client_config.py`.
+- The test instance used HTTP 18080 and TCP 15568 on the Waydroid bridge and was stopped before the official restart. The official listeners are HTTP 8080 and TCP 5568 on `192.168.240.1`, with `monster2_db` and role `monster2`. Startup PIDs were HTTP 18465 and TCP 18466. The private test used `monster2_test_db` and role `quagmihn`.
+- Startup hashes match between test and local for all six shared manifest groups covering maps, quests, Pets, items, market and events. The expanded Gacha file SHA256 is `278f1382dddeb712331110c943532f4482fd8b2a6c94c7250fc7d570ce3d7f37`. Both processes loaded effective pool SHA256 `5193d7ce7d99984ac6ae947544ea6453e51cf5d5c53cf393a58ab7855cd0e562`.
+- APK `com.petalliance2.sea` version code 7 was updated with `adb install -r`. Its SHA256 is `174dbd6b96e5f98ac9951c0105f1898e6837ebc60b45e1417f049eb3e11f7ddd` and its signer SHA256 is `f6a9b74ac979b6f3c221eb0b21789619b1238c89ca813b9033a60425cf489a3a`. The previous APK remains in `dist/` for rollback. The isolated QA APK has identical gameplay assets and a separate package and endpoint.
+- The production backup `~/.local/state/monster2/backups/monster2_db_20261129_101744_before_official_restart.dump` has SHA256 `285622afec0328ffac007902e5bf60f0010ceb0be6a653e8991b6d3e81ea1ff4`. It was restored in a single transaction to `monster2_restore_verify`. Counts and row digests matched for characters, Pets, inventory, quests and Adventure clears before the restart. The official migration adds Gacha receipt and pity schema via the existing launcher path.
+- Full isolated regression ran 170 tests. 169 passed. The pre-existing seven-day expiry test still expects rejection after seven days. Commit `3143cea` removes that rejection and predates this cycle.
+
+The official unit subsequently restarted the same launcher at `7f55eb4fa73b62308f4360af1ec06504f4132b60` with HTTP PID 35964 and TCP PID 35965. The selected runtime files still come from the authoritative server directory and the APK hash is unchanged. The second release corrects the world gift quest notification and requires no additional schema change. Both temporary test listeners were stopped before each release start.
+
+The same launcher started the quest prerequisite releases at `8eb17c83957b9963d12af9071a9627596f7217ca` and `0585c9bbba1c079bbccb304e1e4a22919402e91e`. Both profiles used the same gameplay catalog hashes and canonical Python module path. Cold Waydroid login in the isolated database recovered 2015 from the fixture. Official cold login recovered 2015 from the earned trainer result and then completed 10051.
+
+The official launcher then started Adventure NPC rewards at `d6642433fed0882a04bef997b0ee8cab0ee36bb4`, HTTP PID 77715 and TCP PID 77716. The compatible APK remains version code 7 with the hash above. The isolated Waydroid replay used the same NPC, reward and Adventure data and fought both trainers. Its test-only map visibility flag did not mark any quest or map completed. Its listeners were stopped before the official restart. These quest and NPC releases did not need a schema migration.
+
+The latest PostgreSQL regression command was `cd server && TEST_DATABASE_URL=postgresql:///monster2_test_db python -m unittest discover -s tests -v`. It executed 173 tests, including 172 passes. The only failure is the previously recorded seven-day expiry case. The full local log is `/tmp/monster2-cycle/final-suite.log`. The five modified Lua modules decrypted from the active APK passed `luac -p`.

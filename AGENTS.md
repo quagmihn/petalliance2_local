@@ -2,7 +2,7 @@
 
 Repository: `/home/quagmihn/Project/monster2_rebuild`
 
-Baseline inspected: `3793da72caa30b2ed028492e1b2f842f32e25619` (2026-11-28).
+Official gameplay release inspected: `d6642433fed0882a04bef997b0ee8cab0ee36bb4` (2026-11-29).
 
 Target client: `com.petalliance2.sea`, APK version code 7. Recheck live process, DB, APK hash and Git state before runtime claims.
 
@@ -14,6 +14,7 @@ Target client: `com.petalliance2.sea`, APK version code 7. Recheck live process,
 - Tests: `cd server && TEST_DATABASE_URL=postgresql:///monster2_test_db python -m unittest discover -s tests -v`. Some integration tests skip unless `TEST_DATABASE_URL` points to the isolated test DB. `./run_all.sh test` also needs explicit `DATABASE_URL`. Never point destructive tests at `monster2_db`.
 - Android uses the patched target APK. `tools/build_client_patch.py` patches `ServerIPMrg.lua`/version endpoints to HTTP `192.168.240.1:8080` and TCP `192.168.240.1:5568`; `GAME_HOST` controls the advertised TCP host. `dist/` is ignored. Verify package, signature and SHA256 before installing; use `adb install -r` to preserve app data. Stock Lua server addresses are not automatically redirected by the server.
 - Runtime local settings are in ignored `server/config/local-play.env`; credentials/overrides may be in ignored `server/.env.production` or `.env.play`. Never print, commit or copy secret values. Local profile enables local simulated payments only on loopback/Waydroid bridge; explicit production profile disables them.
+- The current official private runtime is managed by the transient user unit `monster2-local-20261129.service`, which executes this checkout's `server/run_all.sh local`. Check the listener PIDs and source path before restarting it. Use the launcher directly when the unit is absent and the ports are free. `server/config/runtime_client.json` identifies the compatible signed APK. Keep the previous APK and a restore-verified DB dump.
 - DB stores accounts/device bindings, characters (wallets, flags, appearance and progression JSON), pets, inventory, Adventure state, reward/transaction ledgers and feature-specific state. See `server/db/schema.sql`; gameplay/config definitions are loaded from target APK `.dat`/text sources and validated JSON under `server/config/`.
 
 ## 2. Giao thức & Định dạng dữ liệu (Protocol)
@@ -73,7 +74,8 @@ Statuses below are scoped to recorded evidence, not blanket feature completion. 
 
 ## 6. Việc cần làm tiếp theo (Next Steps)
 
-1. **P1 Super Evolution (in progress)**: Katty `pet 51` (minh `6:2`) was DB-prepped and evolved through real handler `commit_evolution` to `20003` on 2026-11-29 (backup `/tmp/opencode/monster2_backups/monster2_db_20261128_pre_super_evo_prep.dump`). Still need Waydroid UI-click proof, repeatable QA flow, and `server/admin/qa_account.py super-evo-prep` rollback snapshot hardening.
+1. **Adventure QA paused**: The user stopped map expansion after the verified Normal 6–13 sequence. See `docs/reconstruction/ADVENTURE_AUTOPLAY_PROGRESS.json` for the active Tomb run and partial acceptance records if work resumes. Use `PandaGuideQA` (75:7, Android user 12) after verifying identity. Preserve `minh` (6:2) for real play.
+   **Super Evolution**: `PRODUCTION_WAYDROID_VERIFIED` for Katty and Pisces. Private `local` enables `LOCAL_SUPER_EVOLUTION_RELATION_OPTIONAL=1`. Strict profiles still require and consume configured helpers. See `docs/reconstruction/SUPER_EVOLUTION_ACCEPTANCE.md` for exact requirements, fees and cold relogin evidence.
 2. **P7 NPC Arena (in progress)**: `server/handlers/arena.py` now allows 517 fight start in normal `LOCAL_NPC_ARENA` mode, handles 699 fight end (local arenascore 20/5/0), wires 266/431/16; `session.arena_battle` added. Still need full Waydroid end-to-end: open arena, fight NPC, settle, reward, arena mission, shop buy, relogin. Recheck replay/history 278/645/642/643 and 266 semantics against Lua before claiming complete.
 3. **P2 Equipment**: audit missing pet equipment ownership/binding; restore only with evidence; add Market equipment/material products with real ownership effect.
 4. **P3/P4/P5 Content**: build canonical Pet/skill index across `apk_raw/unpacked/assets` and `apk_extracted/assets`; classify compatibility; integrate playable pets/skills/gacha; grant verified special variants to minh with dry-run manifest and backup.

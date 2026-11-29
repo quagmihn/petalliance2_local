@@ -1,4 +1,22 @@
-# opencode_report.md — Monster2 P0–P10 execution update
+# Monster2 official runtime checkpoint
+
+Updated 2026-11-29. The official private server runs the authoritative `server/run_all.sh local` at `d6642433fed0882a04bef997b0ee8cab0ee36bb4`, HTTP 8080 and TCP 5568 on `192.168.240.1`. PostgreSQL is `monster2_db` as role `monster2`. The official Waydroid APK is `com.petalliance2.sea` version 7 with SHA256 `174dbd6b96e5f98ac9951c0105f1898e6837ebc60b45e1417f049eb3e11f7ddd`.
+
+- Super Evolution is `PRODUCTION_WAYDROID_VERIFIED` for Katty and Pisces. The private profile waives Relation helpers, releases existing links and preserves the helpers. Both real 729/728 actions and cold relogin succeeded on controlled live QA character 7. Main character `minh` 6:2 was queried read-only in this cycle.
+- Normal Jungle 6, Puzzle 7, Trap 8, Broken Road 9, Hive 10, Death Valley 11 and Stonehenge 12 are `PRODUCTION_WAYDROID_VERIFIED`. All kept crown mask 15 after relogin. Jungle exercised the pickup-linked portal and Sweep x1/x10. Trap verified pickup replay. Hive granted Pygon and opened Desert. World capture was verified with Ampall, and the official APK retried and captured Xerasaur and Hamstinn after misses.
+- The world gift handler now follows the successful ACK with notification 767. The isolated Route 10 and official Route 13 gift replays both followed the normal quest claim and awarded the configured drops. Four self-parent quest rows recover using a unique authored incoming edge. Early invisible guides remain stored and appear once their actual parent is complete. On the official launcher, the latter repaired the sequencing of quests 2015 and 10051.
+- The dependency graph contains 290 Adventure definitions and 1,112 world nodes, with 267 definitions free of known structural blockers. The next live action is tracked in the progress file.
+- The production archive was restored in isolation and matched key snapshot digests. The 173-test regression had 172 passes and the pre-existing seven-day expiry failure.
+
+[Super Evolution acceptance](docs/reconstruction/SUPER_EVOLUTION_ACCEPTANCE.md)
+
+[Adventure graph and next action](docs/reconstruction/ADVENTURE_AUTOPLAY_PROGRESS.json)
+
+[Launcher parity and backup](docs/reconstruction/LAUNCHER_PARITY_REPORT.md)
+
+---
+
+## Historical P0–P10 execution update
 
 - Updated: 2026-11-29 01:10 +07 (follow-up execution)
 - Repository: `/home/quagmihn/Project/monster2_rebuild`

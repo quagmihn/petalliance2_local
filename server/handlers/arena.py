@@ -51,7 +51,8 @@ def opponents():
     return roster
 
 
-ACKS = {277: 51, 460: 416, 317: 356, 1175: 1239, 1235: 1305, 517: 589, 267: 265}
+ACKS = {277: 51, 460: 416, 317: 356, 1175: 1239, 1235: 1305, 517: 589, 267: 265,
+        699: 683, 431: 423, 16: 14, 266: 272}
 
 
 async def handle(session, request, payload):
@@ -93,12 +94,8 @@ async def handle(session, request, payload):
             if request == 277:
                 body.u32(1)
         elif request == 517 and attack_rank in roster and fighters:
-            # The shipped Arena starts in replay mode and stalls without
-            # server-generated combat records. Expose snapshots only in QA.
-            if (os.getenv("MONSTER2_LAUNCH_PROFILE") != "test" or
-                    not enabled("LOCAL_ARENA_REPLAY_PROBE")):
-                return fail
             battle_id = f"local-practice-{uuid4().hex}"
+            session.arena_battle = {"id": battle_id, "rank": attack_rank}
             body.string(battle_id).vector_strings([pet_json(pet) for pet in fighters])
             body.vector_strings(roster[attack_rank][1]).string(battle_id).u32(session.world_id)
             body.vector_strings([pet_json(pet) for pet in rows if pet["slot_index"] >= 3])
@@ -106,7 +103,7 @@ async def handle(session, request, payload):
         else:
             return fail
     elif request == 317:
-        reader.u32()  # The client sends its cached rank.
+        reader.u32()
         reader.finish()
         body.vector_strings([json.dumps(roster[key][0]) for key in list(roster)[-3:]])
     elif request == 1175:
@@ -123,9 +120,26 @@ async def handle(session, request, payload):
             return fail
         body.u32(char_id).u32(team).vector_strings(pair[1]).vector_strings([])
     elif request == 267:
-        reader.u32()
-        reader.u32()
-        reader.finish()
-        # Practice runs have no settled history.
+        reader.u32(); reader.u32(); reader.finish()
         body.u32(0).vector_strings([])
+    elif request == 266:
+        reader.string(); reader.finish()
+        body.u32(0).string("")
+    elif request == 431:
+        reader.finish()
+    elif request == 16:
+        reader.finish()
+    elif request == 699:
+        battle_id = reader.string(); is_win = reader.u32(); _report = reader.vector_strings(); reader.finish()
+        pending = getattr(session, "arena_battle", None)
+        if not pending or pending.get("id") != battle_id:
+            return fail
+        gain = 20 if is_win == 1 else (5 if is_win == 0 else 0)
+        await session.db.pool.execute(
+            """UPDATE characters SET game_values = jsonb_set(
+                   COALESCE(game_values,'{}'::jsonb), '{arenascore}',
+                   to_jsonb(COALESCE((game_values->>'arenascore')::int,0) + $2), true)
+               WHERE char_id=$1""",
+            session.char_id, gain)
+        session.arena_battle = None
     return ack, body.bytes()

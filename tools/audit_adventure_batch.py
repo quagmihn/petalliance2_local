@@ -8,8 +8,8 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "server"))
 
-from adventure_config import (adventure_tools, obstruction_skills, pickup_reward_plan, pickup_types,
-                              scene_cells, scene_pickup)
+from adventure_config import (adventure_tools, npc_reward_plan, obstruction_skills, pickup_reward_plan,
+                              pickup_types, scene_cells, scene_npc, scene_pickup)
 from battle_group_config import resolve_monster_man_group, resolve_wild
 from client_config import CONFIG, ROOT, table, text_table
 from quest_config import load_quests
@@ -23,6 +23,9 @@ EVENT_COVERAGE = {0: "movement", 1: "2998/3079 pickup", 2: "136/210 wild",
 def world_routes(stages):
     worlds = {int(row[0]): row for row in text_table("map_list.txt")[1:]}
     nodes, neighbours, locks = defaultdict(list), defaultdict(list), defaultdict(list)
+    world_graph = {world: {"name": row[1], "asset": row[2],
+                          "unlock": int(row[7]) if row[7].isdigit() else None, "nodes": {}}
+                   for world, row in worlds.items()}
     for world, row in worlds.items():
         for edge in row[3].split(","):
             if "-" in edge:
@@ -31,8 +34,18 @@ def world_routes(stages):
                 neighbours[world, end].append(start)
     for row in text_table("map_node.txt")[1:]:
         world, node, family = map(int, row[:3])
-        if row[5].isdigit():
-            locks[int(row[5])].append((world, node))
+        lock = int(row[5]) if row[5].isdigit() else None
+        connected = sorted(neighbours[world, node])
+        node_record = {"type": family, "parameter": row[3], "lock": lock,
+                       "label": row[6], "connections": connected,
+                       "events": [int(value) for value in row[7].split(",") if value.isdigit()]}
+        destination = row[3].split("-")
+        if family == 4 and len(destination) == 2 and all(part.isdigit() for part in destination):
+            next_world, next_node = map(int, destination)
+            node_record["world_transition"] = {"world": next_world, "node": next_node}
+        world_graph[world]["nodes"][node] = node_record
+        if lock is not None:
+            locks[lock].append((world, node))
         if family not in (2, 5) or not row[3].isdigit():
             continue
         base = int(row[3])
@@ -40,11 +53,10 @@ def world_routes(stages):
         for mode in range(limit):
             nodes[base + mode * 10000].append({
                 "world": world, "node": node, "family": "story" if family == 2 else "team",
-                "display_world": int(row[4]), "lock": int(row[5]) if row[5].isdigit() else None,
-                "connected_nodes": sorted(neighbours[world, node]),
+                "display_world": int(row[4]), "lock": lock, "connected_nodes": connected,
                 "assets": [worlds[world][2], *([f"Map/WorldMap/icon/{row[8]}.png"] if row[8] != "nil" else [])],
             })
-    return nodes, locks
+    return nodes, locks, world_graph
 
 
 def quest_dependencies():
@@ -61,7 +73,7 @@ def quest_dependencies():
 
 def audit():
     stages = table("AdventureInfo")
-    routes, locks = world_routes(stages)
+    routes, locks, world_graph = world_routes(stages)
     quest_goals, quest_unlocks = quest_dependencies()
     next_stages = defaultdict(list)
     for key, stage in stages.items():
@@ -82,6 +94,7 @@ def audit():
         cells = scene_cells(key)
         counts = Counter()
         pickup_overlays, feature_cells, portal_links, capture_cells = [], [], [], []
+        npc_award_cells = []
         pickup_events = {}
         floors = {index: {"size": size["item"], "events": defaultdict(set), "exits": []}
                   for index, size in enumerate(stage["floorsizes"], 1)}
@@ -139,14 +152,25 @@ def audit():
             if kind == 21:
                 wrapper = event_tables[21][value]
                 effective_type, effective_id = wrapper["eventType"], wrapper["eventRandomID"]
-                if effective_type in (2, 8) and effective_id not in event_tables[effective_type]:
-                    reasons.add(f"cell {cell['id']} missing disposable encounter {effective_id}")
+                if effective_type in event_tables and effective_id not in event_tables[effective_type]:
+                    reasons.add(f"cell {cell['id']} missing disposable event {effective_type}:{effective_id}")
                 if effective_type == 7 and wrapper["conditionID"] in pickup_events:
                     portal_links.append({"portal_cell": cell["id"], "portal_event": value,
                                          "pickup_cells": pickup_events[wrapper["conditionID"]],
                                          "pickup_event": wrapper["conditionID"]})
             else:
                 effective_type, effective_id = kind, value
+            if effective_type == 22 and effective_id not in event_tables[22]:
+                blocked_npc.add(effective_id)
+            if effective_type == 22 and cell["award"] > 0:
+                npc = scene_npc(cell)
+                if npc and npc[0] in (1, 2):
+                    npc_award_cells.append({"cell": cell["id"], "npc_id": effective_id,
+                                            "goal": npc[1], "award": cell["award"]})
+                    try:
+                        npc_reward_plan(cell["award"])
+                    except RewardConfigError as exc:
+                        deferred.add(f"cell {cell['id']} {exc}")
             if effective_type in (4, 7):
                 floor["exits"].append({"cell": cell["id"], "row": cell["eventX"], "col": cell["eventY"],
                                        "type": effective_type, "event": effective_id, "objective": cell["target"]})
@@ -174,15 +198,16 @@ def audit():
                        "goals": stage["target"], "event_types": dict(counts), "clear_drop": stage["rewards"],
                        "handler_coverage": {kind: EVENT_COVERAGE.get(kind, "unverified") for kind in sorted(counts)},
                        "invalid_battle_groups": sorted(blocked_groups), "invalid_wild_encounters": sorted(blocked_wild),
-                       "invalid_npc_refs": sorted(blocked_npc), "invalid_items": sorted(blocked_items),
+                       "invalid_npc_refs": sorted(blocked_npc), "npc_award_cells": npc_award_cells,
+                       "invalid_items": sorted(blocked_items),
                        "missing_route_assets": sorted(blocked_assets),
                        "pickup_overlays": pickup_overlays, "feature_pickups": feature_cells,
                        "portal_pickup_links": portal_links, "capture_cells": capture_cells,
                        "valid_clear_drop": reward, "reference_errors": sorted(reasons), "pending": sorted(deferred)}
-    return result
+    return result, world_graph
 
 
-def refresh_progress(path, entries, summary):
+def refresh_progress(path, entries, summary, world_graph):
     old = json.loads(path.read_text()) if path.is_file() else {}
     previous = old.get("adventures", {})
     records = {}
@@ -201,14 +226,16 @@ def refresh_progress(path, entries, summary):
     # One row per Adventure makes sequential play updates easy to review.
     lines = [f'    "{key}": {json.dumps(record, ensure_ascii=False)}' for key, record in records.items()]
     header = json.dumps({"summary": summary}, ensure_ascii=False, indent=2)
-    path.write_text(header[:-2] + ',\n  "adventures": {\n' + ",\n".join(lines) + "\n  }\n}\n")
+    graph = ",\n".join(f'    "{key}": {json.dumps(world)}' for key, world in world_graph.items())
+    path.write_text(header[:-2] + ',\n  "adventures": {\n' + ",\n".join(lines) +
+                    '\n  },\n  "world_graph": {\n' + graph + "\n  }\n}\n")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--progress", type=Path, help="refresh static fields and retain recorded gameplay evidence")
     args = parser.parse_args()
-    entries = audit()
+    entries, world_graph = audit()
     summary = {"adventures": len(entries), "authored": sum(bool(entry["authored_cells"]) for entry in entries.values()),
                "authored_with_valid_drop": sum(bool(entry["authored_cells"]) and entry["valid_clear_drop"]
                                                  for entry in entries.values()),
@@ -218,18 +245,23 @@ def main():
                "with_resolved_wild_encounters": sum(bool(e["authored_cells"]) and not e["invalid_wild_encounters"] for e in entries.values()),
                "with_resolved_item_events": sum(bool(e["authored_cells"]) and not e["invalid_items"] for e in entries.values()),
                "quest_definitions_resolved": len(load_quests()),
+               "with_clear_quests": sum(bool(e["clear_quest_ids"]) for e in entries.values()),
+               "with_unlock_quests": sum(bool(e["unlock_quest_ids"]) for e in entries.values()),
+               "npc_award_cells": sum(len(entry["npc_award_cells"]) for entry in entries.values()),
                "with_unverified_event_families": sum("unverified" in e["handler_coverage"].values() for e in entries.values()),
                "with_missing_route_assets": sum(bool(e["missing_route_assets"]) for e in entries.values()),
                "modes": dict(Counter(e["mode"] for e in entries.values())),
+               "worlds": len(world_graph),
+               "world_nodes": sum(len(world["nodes"]) for world in world_graph.values()),
                "pickup_overlays": sum(len(entry["pickup_overlays"]) for entry in entries.values()),
                "portal_pickup_links": sum(len(entry["portal_pickup_links"]) for entry in entries.values()),
                "capture_cells": sum(len(entry["capture_cells"]) for entry in entries.values()),
                "event_types": sorted({key for entry in entries.values() for key in entry["event_types"]})}
     if args.progress:
-        refresh_progress(args.progress, entries, summary)
+        refresh_progress(args.progress, entries, summary, world_graph)
         print(json.dumps(summary, indent=2))
     else:
-        print(json.dumps({"summary": summary, "adventures": entries}, indent=2))
+        print(json.dumps({"summary": summary, "adventures": entries, "world_graph": world_graph}, indent=2))
 
 
 if __name__ == "__main__":

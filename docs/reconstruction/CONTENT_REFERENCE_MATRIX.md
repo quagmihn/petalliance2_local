@@ -53,3 +53,24 @@ python tools/build_content_registry.py \
 
 The exports describe source coverage. Gameplay outcomes and their verification
 levels are recorded in [Coverage](COVERAGE_REPORT.md).
+
+## Snapshot check against Android version code 7
+
+The installed APK and `apk_extracted/assets/` agree on the audited Pet,
+gene, skill, evolution, monster, item and localization table hashes.
+`apk_raw/unpacked/` has 257 Pet templates and the runtime has 252. Their
+252 shared IDs have 215 rows with differing fields. `MonstrosityInfo` and
+`MonsterGroupManInfo` retain 2,142 and 907 records respectively in each
+snapshot and use their own ID namespaces.
+
+The five raw-only Pet IDs are `20018` through `20022`. The APK has matching
+icon and Spine filenames, but lacks their `PokemonInfo` and `GeneInfo`
+rows, evolution destinations and runtime localized names. Template `184`
+has a name in the raw snapshot and renders a blank name in the runtime's
+English draw UI. Template `20011` is the localized Picacho evolution form
+from template `182`. It appears in the QA formation and battle and retains a
+placeholder icon in the list. The runtime has God records `201`, `227`, `20009` and
+`20010`, Athena records `228`–`230` and X Athena forms `20012`–`20014`.
+The `petname232` localization lacks a corresponding runtime template.
+`231` is Yuki in the runtime. Templates `157` and `10000` lack complete runtime
+Spine assets. This pass enabled zero new templates.

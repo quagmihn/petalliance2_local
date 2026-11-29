@@ -23,12 +23,21 @@ Supreme's normal-ten group has one tier 5 Pet. Its other directly linked
 groups contain no Pet entries. The available links therefore provide no
 eligible Senior Pet under the cap and no red Supreme Pet.
 
-The local Senior cap now filters tier 5 and higher before any free, x1
-or x10 ordinary draw. It keeps the configured relative item weights. In
-the supplied pool the effective weights are 1,500 and 4,300, giving roughly
-25.86% and 74.14%, respectively. Senior currently grants items only.
-Supreme can accept known compatible Pet templates in a validated catalog,
-including tier 6. The deployed Supreme catalog remains item-only pending
-eligible award data. The scripted Panda tutorial receipt remains separate.
+The local runtime policy applies the Senior cap before any ordinary free,
+x1 or x10 roll. Gold permits the capture balls with green, blue and purple
+item frames, which are IDs 2, 3 and 1 respectively. Supreme accepts Pet
+rewards. The old `target_draw.json` preset fails preflight because it lacks
+eligible Pet guarantees. The other bundled catalogs retain the relative
+weights of eligible entries after applying the policy. English runtime
+name checks exclude templates 184 and 10003 from the expanded Pet draws.
+
+Each character and banner has its own consecutive-miss counter. A regular
+free pull counts once, and x10 evaluates its ten entries in order. The
+twentieth pull forces a prize from the banner's highest Pet grade. A Gold
+ball joins that tier when its configured display frame matches the top
+Pet grade. Any qualifying result resets the count. Old saves start at 0
+and the two scripted tutorial draws retain their own receipts. The local
+client supplies an operation key for ordinary Pet draws and gets no extra
+award or counter update if it resends the key.
 
 [Current pools and limitations](GACHA_POOL_MATRIX.md)

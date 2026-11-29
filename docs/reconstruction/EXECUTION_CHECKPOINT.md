@@ -721,3 +721,25 @@ back the server or APK.
 2. The separate Android QA profile, user 10, has reached the app's agreement screen. An authorized profile operator needs to handle that prompt to continue the isolated in-app tests. The QA service can be relaunched with `./server/run_all.sh test`, `DATABASE_URL` pointing at `monster2_test_db`, `HTTP_PORT=18080`, `GAME_PORT=15568`, and the same local payment flags.
 3. Use the documented fixture in [server/PLAY.md](../../server/PLAY.md) after a QA device binding exists. Capture the reject-and-close sequence, then check store and map input. Record the sequential tutorial independently from any fixture.
 4. Verify actual PURCHASE and M-PASS claim with wallet and entitlement state. Then verify consecutive map clears and cold relogin. Existing tests cover local payment transactions. Successful draw rewards, counters and result animations remain outside the maintenance checkpoint.
+
+## 2026-11-29 · Official private Super Evolution and sequential Adventure QA
+
+The authoritative runtime uses `server/run_all.sh local` under the transient user unit `monster2-local-20261129.service`. The server release is `d6642433fed0882a04bef997b0ee8cab0ee36bb4`, with `monster2_db`, role `monster2` and official APK `com.petalliance2.sea` version 7, SHA256 `174dbd6b96e5f98ac9951c0105f1898e6837ebc60b45e1417f049eb3e11f7ddd`. The pre-restart production archive was restored and compared in `monster2_restore_verify`. The preserved previous APK is `dist/monster2_local-adventure-economy.apk`.
+
+Katty 208→20003 and Pisces 223→20017 completed through 729/728 on both QA databases. Live character 7 was a controlled test account. A cold device login showed both forms in their original slots. The optional Relation policy is scoped to the explicit private launcher. The primary character `minh` 6:2 already had X·Katty at UID 51 before this cycle.
+
+Jungle Normal 6 completed on both launchers with actual Waydroid movement, cut and stone obstacles, trainer battles, floor changes, Sword in Stone, coin, chest and exit. Live char 7 kept mask 15 after cold login and verified Sweep x1 and x10. Quest 20004 committed after the result screen and activated Route 11. Route 11 trainer group 2011 completed quest 2010 and unlocked Puzzle Normal 7.
+
+The Route 10 world gift exposed a missing notification. The isolated replay of the patched 3133/3132/767 path immediately sent 400/726 and granted the configured rewards. The official Route 13 gift then exercised the same code and quest 2012 received its configured reward once.
+
+Official Waydroid then cleared Normal Puzzle 7, Trap 8, Broken Road 9, Hive 10, Death Valley 11 and Stonehenge 12. Their stored crown masks are 15. The loader repaired four self-referencing quest prerequisites with a unique incoming edge, including 2013. The next shared fix defers early invisible guide projections until their actual parent is committed. Official cold login recovered quest 2015 and then guide 10051 using the completed Route 16 trainer objective. The Broken Road clear committed 20007 and opened Hive. Hive quest 20008 granted Pygon and opened Desert. Desert quests 2016 and 2017 advanced from actual World captures, including missed throws followed by success. Stonehenge quest 20022 committed, opening the route to Watchtower.
+
+The official Watchtower replay exercised the NPC award fix. Selena cell 1282 returned 3079 code 0 after the configured trainer goal. The saved reward, clear mask 15 and quest 20023 persisted after relogin. The observed later Observatory clear has mask 9. Tomb is the active QA run, with trainer 1925 won and quest 20026 active at `map_lock=40-0`. Map expansion stopped on request.
+
+The Adventure graph records 290 definitions, 275 authored geometries, 267 without a known structural reference error and the last checkpoint per map. The final isolated run executed 173 tests. The 172 passing tests include PostgreSQL TCP, Evolution, Adventure and Lua coverage. The pre-existing seven-day expiry expectation remains the only failure.
+
+[Super Evolution acceptance](SUPER_EVOLUTION_ACCEPTANCE.md)
+
+[Adventure progression and resume state](ADVENTURE_AUTOPLAY_PROGRESS.json)
+
+[Official launcher parity](LAUNCHER_PARITY_REPORT.md)

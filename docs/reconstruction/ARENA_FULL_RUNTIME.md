@@ -7,3 +7,10 @@ Waydroid loaded the NPC list and reached Arena BattleScene on the isolated repla
 The official profile exposes the lobby and shop. Challenge returns a protocol rejection until a validated replay implementation exists. NPC victories, rank changes, battle attempts, Arena mission progress, ranking rewards, daily rewards and score issuance are pending. The next step is to run the target BattleMgr in a headless test harness and compare 831 playback and the distinct recorded history encoders against the shipped parsers before enabling settlement.
 
 The owner subsequently opened the NPC roster through the official launcher on monster2_db. The client initialized rank 9 and rendered the generated profile cards, without spending any Arena currency.
+
+
+## 2026-11-29 local NPC arena wiring update
+
+- `server/handlers/arena.py`: 517 `CG_ARENARANKFIGHT_REQ` allowed in normal `LOCAL_NPC_ARENA` mode (not test-probe-only); pending battle stored in `session.arena_battle`; 699 `CG_ARENARANKFIGHTEND_REQ` settles local arenascore (win 20/loss 5/draw 0); 266 play recode returns empty OK; 431 clear CD and 16 get award return OK.
+- Verified: `tests.test_system_milestone.SystemMilestone.test_arena_practice_roster_and_snapshot_do_not_award_a_win` PASS.
+- Not yet verified: full Waydroid Arena battle/settlement/replay/history/mission/shop flow.

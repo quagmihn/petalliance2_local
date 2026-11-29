@@ -241,6 +241,13 @@ The current local character can continue to open gameplay menus. His invisible q
 
 ## 2026-11-29 status update
 
-- P1 Super Evolution: root cause identified (Katty 51 yoke helpers not 5-star / 2 slots empty). Guarded QA prep + real handler commit performed on prod; DB verified; Waydroid UI click proof still pending.
+- P1 Super Evolution: official Waydroid acceptance is recorded below, including both supported branches and cold relogin.
 - P7 Arena: 517 local NPC fight start enabled, 699 fight end/arenascore wired, 266/431/16 wired. Full Waydroid end-to-end still pending.
 - P2-P6, P8-P10 remain open per `opencode_report.md`.
+
+## 2026-11-29 · Active sequential Adventure frontier
+
+- Super Evolution on the official private local runtime is verified for Katty and Pisces through cold relogin. Retain the strict profile regression and the five-star, level, material and Gold gates when extending Pet features.
+- Map expansion is paused on request. Normal 6–13 have official clear, quest and persistence evidence. The graph records the partial Observatory and Tomb runs and the unopened Oasis branch. The 23 structural blockers and 145 maps with still-unverified event families remain recorded. NPC award ID 1003 in Adventure 36 needs disambiguation.
+- Capture requires authored encounter data with a positive attempt count. The Route 15 World capture is verified in the official APK, including inventory and ownership. Adventure capture uses an isolated fixture pending compatible authored encounter data.
+- The existing seven-day expiry test disagrees with the unrelated schedule change in `3143cea`. Preserve that work while reconciling its acceptance separately.
