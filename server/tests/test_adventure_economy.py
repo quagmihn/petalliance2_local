@@ -259,6 +259,34 @@ class AdventureEconomyContracts(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await self.send(2998, pickup), [result[-1]])
         self.assertEqual(await self.stack(10004), 1)
 
+    async def test_adventure_npc_hand_in_requires_its_goals_and_grants_once(self):
+        await self.send(2996, Writer().u32(13).bytes())
+        selena = Writer().u32(2).u32(1).u32(2).bytes()
+        nina = Writer().u32(2).u32(2).u32(6).bytes()
+        self.assertEqual(await self.send(2998, nina), [(3079, b"\x00\x00\x00")])
+        self.assertEqual(await self.send(2998, selena), [(3079, b"\x01\x00")])
+
+        pet = await self.db.grant_pet(self.char_id, 1)
+        await self.db.pool.execute("UPDATE pets SET slot_index=0 WHERE pet_uid=$1", pet["pet_uid"])
+        win = Writer().u16(1).vector_strings([f"{pet['pet_uid']},100"]).bytes()
+        for scene in (1287, 1301):
+            battle = await self.send(136, Writer().u32(3).u32(scene).u32(0).bytes())
+            self.assertEqual(Reader(battle[-1][1]).u16(), 0)
+            finished = await self.send(263, win)
+            self.assertEqual(Reader(dict(finished)[186]).u16(), 0)
+            if scene == 1287:
+                self.assertEqual(await self.send(2998, selena), [(3079, b"\x01\x00")])
+
+        gold = (await self.db.character_values(self.char_id, ["gold"]))["gold"]
+        first = await self.send(2998, selena)
+        self.assertEqual(first[-1][0], 3079)
+        self.assertEqual(Reader(first[-1][1]).u16(), 0)
+        self.session = Session(self.db)
+        self.session.char_id = self.char_id
+        self.assertEqual(await self.send(2998, selena), [first[-1]])
+        self.assertEqual((await self.stack(10003), await self.stack(154)), (5, 3))
+        self.assertEqual((await self.db.character_values(self.char_id, ["gold"]))["gold"], gold + 500)
+
     async def test_feature_pickup_is_saved_without_creating_bag_item(self):
         await self.send(2996, Writer().u32(2).bytes())
         request = Writer().u32(1).u32(4).u32(2).bytes()

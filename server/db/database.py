@@ -1976,7 +1976,7 @@ class Database:
             return state
 
     async def claim_adventure_cell(self, char_id: int, adventure_id: int, floor: int,
-                                  map_col: int, map_row: int, rewards: list[dict]):
+                                  map_col: int, map_row: int, rewards: list[dict], *, npc_goal=None):
         """Atomically grant a configured map-cell reward once and retain its ACK payload."""
         from reward_service import receive_rewards
 
@@ -1994,6 +1994,10 @@ class Database:
             if previous is not None:
                 entries = json.loads(previous)
                 return [json.loads(v) if isinstance(v, str) else v for v in entries], None
+            if npc_goal is not None and not await self._adventure_goal_completed(
+                conn, char_id, adventure_id, npc_goal
+            ):
+                return None
             values = await conn.fetchval("SELECT game_values FROM characters WHERE char_id=$1 FOR UPDATE", char_id)
             state = await receive_rewards(conn, char_id, values, rewards, self._grant_character_exp)
             if state is None:
@@ -2004,6 +2008,26 @@ class Database:
                 char_id, adventure_id, floor, map_col, map_row, json.dumps(rewards),
             )
             return rewards, state
+
+    async def _adventure_goal_completed(self, conn, char_id, adventure_id, goal_id):
+        from adventure_config import verified_adventure_goals
+        from client_config import table
+
+        goals = table("AdventureInfo")[adventure_id]["target"][:3]
+        if goal_id not in goals:
+            return False
+        index = goals.index(goal_id)
+        mask = await conn.fetchval(
+            "SELECT star_mask FROM character_adventure_clears WHERE char_id=$1 AND adventure_id=$2",
+            char_id, adventure_id)
+        if mask and mask & (1 << index):
+            return True
+        claimed = await self.claimed_adventure_cells(char_id, adventure_id, conn=conn, active_run=True)
+        won = await self.completed_adventure_battle_cells(char_id, adventure_id, conn=conn)
+        fired = await self.fired_adventure_event_ids(char_id, adventure_id, conn=conn)
+        count, amount = verified_adventure_goals(
+            adventure_id, claimed, won, {-event_id for event_id in fired if event_id < 0})[index]
+        return 0 < amount <= count
 
     async def start_adventure(self, char_id: int, adventure_id: int, *, resume=False) -> None:
         async with self.pool.acquire() as conn, conn.transaction():
@@ -2085,8 +2109,8 @@ class Database:
         return await self.pool.fetchval(
             "SELECT adventure_id FROM character_adventures WHERE char_id=$1", char_id)
 
-    async def fired_adventure_event_ids(self, char_id: int, adventure_id: int) -> set[int]:
-        rows = await self.pool.fetch(
+    async def fired_adventure_event_ids(self, char_id: int, adventure_id: int, *, conn=None) -> set[int]:
+        rows = await (conn or self.pool).fetch(
             "SELECT event_id FROM adventure_fired_events WHERE char_id=$1 AND adventure_id=$2",
             char_id, adventure_id)
         return {row["event_id"] for row in rows}

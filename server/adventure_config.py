@@ -68,11 +68,37 @@ def pickup_types():
             if row[0].isdigit()}
 
 
+@cache
+def adventure_npcs():
+    return {int(row[0]): (int(row[6]), int(row[7]) if row[7].isdigit() else None)
+            for row in text_table("fbnpc.txt")[1:] if row[0].isdigit() and row[6].isdigit()}
+
+
+def scene_npc(scene):
+    if scene["eventType"] == 22:
+        return adventure_npcs().get(scene["event"])
+    if scene["eventType"] == 21:
+        wrapper = table("DisposableInfo").get(scene["event"])
+        if wrapper and wrapper["eventType"] == 22:
+            return adventure_npcs().get(wrapper["eventRandomID"])
+    return None
+
+
 def pickup_reward_plan(scene, disposable):
     from reward_config import drop_plan, reward_options
 
     award = scene["award"]
     if disposable and award not in table("RewardInfo") and award in table("DropInfo"):
+        return drop_plan(award)
+    return ((1, reward_options(award)),)
+
+
+def npc_reward_plan(award):
+    from reward_config import RewardConfigError, drop_plan, reward_options
+
+    if award in table("DropInfo"):
+        if award in table("RewardInfo"):
+            raise RewardConfigError(f"ambiguous NPC award {award} in DropInfo and RewardInfo")
         return drop_plan(award)
     return ((1, reward_options(award)),)
 
@@ -92,10 +118,12 @@ def adventure_goals():
             if len(row) >= 6 and row[0].isdigit() and all(value.lstrip("-").isdigit() for value in row[3:6])}
 
 
-def verified_adventure_goals(adventure_id, claimed_cells, won_scenes):
+def verified_adventure_goals(adventure_id, claimed_cells, won_scenes, cleared_obstacles=()):
     """Restore positive goals supported by receipts from this run."""
     interactions = []
     for scene in scene_cells(adventure_id):
+        if scene["eventType"] == 3 and scene["id"] in cleared_obstacles:
+            interactions.append((3, scene["event"]))
         if scene["id"] in won_scenes:
             kind = scene["eventType"]
             group = scene["event"]

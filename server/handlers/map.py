@@ -5,8 +5,8 @@ import logging
 import time
 from client_config import table as client_table
 from adventure_config import (TOOL_USED_OFFSET, adventure_disposable_claims, adventure_tools,
-                              obstruction_skills, pickup_reward_plan, pickup_types, scene_cells,
-                              scene_pickup, verified_adventure_goals)
+                              npc_reward_plan, obstruction_skills, pickup_reward_plan, pickup_types,
+                              scene_cells, scene_npc, scene_pickup, verified_adventure_goals)
 
 from protocol import Reader, Writer
 from quest_config import load_quests
@@ -139,8 +139,10 @@ async def create_adventure(session, payload: bytes):
             "y": scene["eventY"], "type": event_type,
         })
     state = {"advID": adventure_id, "events": events, "npcShop": []}
-    if run_claims or won:
-        state["restoredGoals"] = [count for count, _ in verified_adventure_goals(adventure_id, run_claims, won)]
+    cleared_obstacles = {-event_id for event_id in fired if event_id < 0}
+    if run_claims or won or cleared_obstacles:
+        state["restoredGoals"] = [
+            count for count, _ in verified_adventure_goals(adventure_id, run_claims, won, cleared_obstacles)]
     session.current_adventure_id = adventure_id
     return 3080, Writer().u16(0).u32(adventure_id).string(json.dumps(state, separators=(",", ":"))).bytes()
 
@@ -175,22 +177,32 @@ async def get_adventure_award(session, payload: bytes):
         return 3079, (Writer().u16(0).vector_strings([]).bytes() if accepted
                       else Writer().u16(1).bytes())
     category = pickup_types().get(pickup)
-    if category not in (2, 3, 4, 5, 6) or (category != 4 and scene["award"] <= 0):
-        return error
+    npc = scene_npc(scene) if pickup is None else None
     try:
-        rewards = roll_drop(pickup_reward_plan(scene, disposable), 1) if scene["award"] else []
+        if npc:
+            kind, goal = npc
+            if kind not in (1, 2) or (kind == 1 and goal is None):
+                return error
+            rewards = roll_drop(npc_reward_plan(scene["award"]), 1) if scene["award"] > 0 else []
+            result = await session.db.claim_adventure_cell(
+                session.char_id, adventure_id, floor, col, row, rewards, npc_goal=goal if kind == 1 else None)
+        else:
+            if category not in (2, 3, 4, 5, 6) or (category != 4 and scene["award"] <= 0):
+                return error
+            rewards = roll_drop(pickup_reward_plan(scene, disposable), 1) if scene["award"] else []
+            result = await session.db.claim_adventure_cell(
+                session.char_id, adventure_id, floor, col, row, rewards)
     except RewardConfigError as exc:
         log.warning("adventure_pickup_rejected adventure_id=%s scene_id=%s reason=%s",
                     adventure_id, scene["id"], exc)
         return error
-    result = await session.db.claim_adventure_cell(
-        session.char_id, adventure_id, floor, col, row, rewards)
     if result is None:
         return error
     awards, state = result
     ack = 3079, Writer().u16(0).vector_strings(award_strings(awards)).bytes()
     log.info("adventure_pickup char_id=%s adventure_id=%s floor=%s scene_id=%s event_id=%s category=%s replay=%s",
-             session.char_id, adventure_id, floor, scene["id"], pickup, category, state is None)
+             session.char_id, adventure_id, floor, scene["id"], pickup if npc is None else scene["event"],
+             category if npc is None else "npc", state is None)
     notices = reward_packets(state) if state is not None else []
     return [*notices, ack] if notices else ack
 
