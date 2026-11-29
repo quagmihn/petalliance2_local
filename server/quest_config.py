@@ -50,6 +50,7 @@ class Quest:
     need_visible: int
     first_pokemon_id: int
     client_commit_marker: bool = False
+    defer_until_parent: bool = False
 
 
 class _Row:
@@ -134,6 +135,13 @@ def load_quests(path: Path | None = None) -> dict[int, Quest]:
         # activates the row supplies its prerequisite.
         if quest.parent_id == qid and len(parents[qid]) == 1:
             quests[qid] = replace(quest, parent_id=next(iter(parents[qid])))
+        elif (quest.parent_id and parents[qid] - {quest.parent_id}
+              and quest.strong_type == "1" and not quest.need_visible and quest.objectives
+              and all((o.event_type, o.main_id, o.sub_id, o.final_id) == (2, 0, 0, 0)
+                      for o in quest.objectives)):
+            # An earlier quest can allocate the guide, but the client's
+            # auto-commit must wait for the guide's declared prerequisite.
+            quests[qid] = replace(quest, defer_until_parent=True)
     # NpcDialogueMgr finishes the configured story by sending a quest commit.
     # The server still requires the active strong quest, its committed parent
     # and the zero-target objective shape.

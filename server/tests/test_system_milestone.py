@@ -242,6 +242,39 @@ class SystemMilestone(unittest.IsolatedAsyncioTestCase):
                          Writer().u16(0).u32(20006).u8(0).bytes())
         self.assertEqual(await self.db.character_values(self.char_id, ["map_lock"]), {"map_lock": "23-0"})
 
+    async def test_early_guide_waits_for_its_configured_parent_on_wire(self):
+        def updates(packets):
+            seen = {}
+            for packet_id, body in packets:
+                if packet_id != 404:
+                    continue
+                reader = Reader(body)
+                for _ in range(reader.u8()):
+                    quest_id, status = reader.u32(), reader.u8()
+                    reader.u64()
+                    seen[quest_id] = (status, [reader.u32() for _ in range(reader.u8())])
+                reader.finish()
+            return seen
+
+        await self.db.pool.executemany(
+            "INSERT INTO quests(char_id,quest_id,status,progress) VALUES($1,$2,$3,'[1]')",
+            [(self.char_id, 20004, 1), (self.char_id, 2010, 0),
+             (self.char_id, 2014, 1), (self.char_id, 2015, 0)])
+        notifications = updates(await self.send(400, Writer().u32(2010).bytes()))
+        self.assertIn(20005, notifications)
+        self.assertNotIn(10051, notifications)
+        await self.db.pool.execute(
+            "UPDATE quests SET progress='[1]' WHERE char_id=$1 AND quest_id=10051",
+            self.char_id)
+        self.assertNotIn(10051, updates(await self.send(785)))
+        self.assertEqual(await self.send(400, Writer().u32(10051).bytes()), [(726, b"\x01\x00")])
+        notifications = updates(await self.send(400, Writer().u32(2015).bytes()))
+        self.assertEqual(notifications[10051], (0, [1]))
+        self.assertEqual(notifications[20007], (0, [0]))
+        self.assertEqual(updates(await self.send(785))[10051], (0, [1]))
+        self.assertEqual(dict(await self.send(400, Writer().u32(10051).bytes()))[726],
+                         Writer().u16(0).u32(10051).u8(0).bytes())
+
     async def test_stamina_purchase_and_daily_claim_commit_once(self):
         await self.db.pool.execute("UPDATE characters SET diamond=1000,stamina=190,vip_level=20 WHERE char_id=$1",
                                    self.char_id)

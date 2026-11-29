@@ -304,24 +304,35 @@ def write_quest_data(writer, quest_id, status, now, progress):
         writer.u32(int(value))
 
 
+async def quest_entries(session, config):
+    rows = await session.db.pool.fetch(
+        "SELECT quest_id,status,progress FROM quests WHERE char_id=$1 ORDER BY quest_id",
+        session.char_id,
+    )
+    committed = {row["quest_id"] for row in rows if row["status"] == 1}
+    entries = []
+    for row in rows:
+        quest = config.get(row["quest_id"])
+        if row["status"] == 0 and quest and quest.defer_until_parent and quest.parent_id not in committed:
+            continue
+        progress = row["progress"]
+        if isinstance(progress, str):
+            progress = json.loads(progress)
+        if isinstance(progress, dict):
+            progress = progress.get("progressList", [])
+        entries.append((row["quest_id"], row["status"], progress if isinstance(progress, list) else []))
+    return entries
+
+
 async def get_quests(session, payload: bytes):
     from handlers.progression import daily_rows, values_for
 
-    rows = []
-    if session.char_id is not None:
-        await session.db.repair_completed_quest_unlocks(session.char_id, _quests())
-        await session.db.ensure_first_quest_for_level_one(session.char_id)
-        rows = await session.db.pool.fetch(
-            "SELECT quest_id,status,progress FROM quests WHERE char_id=$1 ORDER BY quest_id",
-            session.char_id,
-        )
     entries = []
-    for row in rows:
-        progress = row["progress"]
-        if isinstance(progress, str): progress = json.loads(progress)
-        if isinstance(progress, dict): progress = progress.get("progressList", [])
-        if not isinstance(progress, list): progress = []
-        entries.append((row["quest_id"], row["status"], progress))
+    if session.char_id is not None:
+        config = _quests()
+        await session.db.repair_completed_quest_unlocks(session.char_id, config)
+        await session.db.ensure_first_quest_for_level_one(session.char_id)
+        entries = await quest_entries(session, config)
     if session.char_id is not None and hasattr(session, "daily_entries") and hasattr(session.db, "character_values"):
         session.daily_entries = daily_rows(await values_for(session), time.time())
         daily_ids = {entry[0] for entry in session.daily_entries}
@@ -423,10 +434,18 @@ async def commit_quest(session, payload: bytes):
         responses.append(wallet_update(wallet))
     ack = Writer().u16(0).u32(quest_id).vector_strings(wire_awards).bytes()
     responses.append((726, ack))
-    if children:
-        responses.extend(quest_notifications([
+    newly_eligible = [q.quest_id for q in config.values()
+                      if q.defer_until_parent and q.parent_id == quest_id]
+    if newly_eligible or any(config[child_id].defer_until_parent for child_id in children):
+        active = {entry[0]: entry for entry in await quest_entries(session, config) if entry[1] == 0}
+        updates = [active[child_id] for child_id in dict.fromkeys(children + newly_eligible)
+                   if child_id in active]
+    else:
+        updates = [
             (child_id, 0, [0] * len(config[child_id].objectives)) for child_id in children
-        ]))
+        ]
+    if updates:
+        responses.extend(quest_notifications(updates))
     return responses
 
 
