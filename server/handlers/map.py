@@ -294,10 +294,14 @@ def quest_notifications(entries):
         batch = entries[start:start + 255]
         ntf = Writer().u8(len(batch))
         for quest_id, status, progress in batch:
-            ntf.u32(quest_id).u8(status).u64(now).u8(len(progress))
-            for value in progress:
-                ntf.u32(int(value))
+            write_quest_data(ntf, quest_id, status, now, progress)
         yield 404, ntf.bytes()
+
+
+def write_quest_data(writer, quest_id, status, now, progress):
+    writer.u32(quest_id).u8(status).u64(now).u8(len(progress))
+    for value in progress:
+        writer.u32(int(value))
 
 
 async def get_quests(session, payload: bytes):
@@ -351,7 +355,21 @@ async def update_quest(session, payload: bytes):
     ok = (session.char_id is not None and amount > 0
           and await session.db.update_configured_tutorial_progress(
               session.char_id, quest_id, progress, amount))
-    return 3132, Writer().u16(0 if ok else 1).bytes()
+    ack = 3132, Writer().u16(0 if ok else 1).bytes()
+    if ok and config.objectives[0].event_type == 18:
+        from battle_group_config import world_map_event_types
+
+        if world_map_event_types().get(config.objectives[0].final_id) == 2:
+            row = await session.db.pool.fetchrow(
+                "SELECT status,progress FROM quests WHERE char_id=$1 AND quest_id=$2",
+                session.char_id, quest_id)
+            if row:
+                # The gift callback only waits for 3132. Notification 767
+                # drives the client's normal hidden-quest commit and unlock.
+                notice = Writer()
+                write_quest_data(notice, quest_id, row["status"], int(time.time()), json.loads(row["progress"]))
+                return [ack, (767, notice.bytes())]
+    return ack
 
 
 async def commit_quest(session, payload: bytes):
