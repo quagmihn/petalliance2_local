@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import struct
+from collections import defaultdict
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -119,11 +120,20 @@ def load_quests(path: Path | None = None) -> dict[int, Quest]:
         offset = end
     if offset != len(raw):
         raise QuestConfigError(f"NewQuestInfo.dat has {len(raw)-offset} trailing bytes")
+    parents = defaultdict(set)
     for quest in quests.values():
         # Zero is used as a padding/sentinel value in some table rows.
         missing = [child for child in quest.child_ids if child and child not in quests]
         if missing:
             raise QuestConfigError(f"quest {quest.quest_id} references missing children {missing}")
+        for child in quest.child_ids:
+            if child and child != quest.quest_id:
+                parents[child].add(quest.quest_id)
+    for qid, quest in quests.items():
+        # In self-referencing rows, the one authored quest that
+        # activates the row supplies its prerequisite.
+        if quest.parent_id == qid and len(parents[qid]) == 1:
+            quests[qid] = replace(quest, parent_id=next(iter(parents[qid])))
     # NpcDialogueMgr finishes the configured story by sending a quest commit.
     # The server still requires the active strong quest, its committed parent
     # and the zero-target objective shape.

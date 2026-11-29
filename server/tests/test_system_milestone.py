@@ -217,6 +217,31 @@ class SystemMilestone(unittest.IsolatedAsyncioTestCase):
             "SELECT quest_id,status FROM quests WHERE char_id=$1", self.char_id))
         self.assertEqual(quests, {2005: 1, 20002: 1, 30004: 0, 2006: 0})
 
+    async def test_story_self_parent_recovers_using_authored_incoming_edge(self):
+        await self.db.pool.executemany(
+            "INSERT INTO quests(char_id,quest_id,status,progress) VALUES($1,$2,$3,$4::jsonb)",
+            [(self.char_id, 2012, 0, "[1]"), (self.char_id, 2013, 0, "[1]")])
+        await self.db.pool.execute(
+            """UPDATE characters SET game_values=game_values || '{"map_lock":"21-0"}'::jsonb
+               WHERE char_id=$1""", self.char_id)
+        request = Writer().u32(2013).bytes()
+        self.assertEqual(await self.send(400, request), [(726, b"\x01\x00")])
+        await self.db.pool.execute(
+            "UPDATE quests SET status=1 WHERE char_id=$1 AND quest_id=2012", self.char_id)
+        packets = dict(await self.send(400, request))
+        self.assertEqual(packets[726], Writer().u16(0).u32(2013).u8(0).bytes())
+        self.assertIn(404, packets)
+        self.assertEqual(await self.send(400, request), [(726, packets[726])])
+        self.assertEqual(await self.db.character_values(self.char_id, ["map_lock"]), {"map_lock": "22-0"})
+        clear_quest = Writer().u32(20006).bytes()
+        self.assertEqual(await self.send(400, clear_quest), [(726, b"\x01\x00")])
+        await self.db.pool.execute(
+            "INSERT INTO character_adventure_clears(char_id,adventure_id,star_mask) VALUES($1,8,15)",
+            self.char_id)
+        self.assertEqual(dict(await self.send(400, clear_quest))[726],
+                         Writer().u16(0).u32(20006).u8(0).bytes())
+        self.assertEqual(await self.db.character_values(self.char_id, ["map_lock"]), {"map_lock": "23-0"})
+
     async def test_stamina_purchase_and_daily_claim_commit_once(self):
         await self.db.pool.execute("UPDATE characters SET diamond=1000,stamina=190,vip_level=20 WHERE char_id=$1",
                                    self.char_id)
