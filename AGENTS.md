@@ -20,6 +20,11 @@
 - Start with the [project README](README.md), then resume from [Execution checkpoint](docs/reconstruction/EXECUTION_CHECKPOINT.md) and [Implementation backlog](docs/reconstruction/IMPLEMENTATION_BACKLOG.md).
 - Seven-day claims and diamond offers share the time window based on `characters.created_at`. The installed APK closes the event after seven elapsed days. Keep tests on `monster2_test_db` and use a controlled clock for day boundaries.
 
+## Monster2 Orchestrator
+
+- Trong Codex chạy từ root repository, gọi `$monster2-orchestrator <yêu cầu phát triển Monster2>`. Skill nằm tại [.agents/skills/monster2-orchestrator/SKILL.md](.agents/skills/monster2-orchestrator/SKILL.md). Nếu session chưa hiện skill mới, mở lại Codex từ root. Khi CLI không có skill picker, có thể đọc `SKILL.md` trực tiếp.
+- Master chọn workflow và dùng skill phụ theo phạm vi. Tác vụ chỉ đọc dừng ở bằng chứng trong source. Tác vụ triển khai xác minh và tích hợp thay đổi đã kiểm thử vào canonical checkout. Kiểm tra production, restart hoặc push theo quyền đã cấp cho tác vụ. [Skill registry](.agents/skills/monster2-orchestrator/references/skill-registry.md) · [Workflow routing](.agents/skills/monster2-orchestrator/references/workflows.md)
+
 ## Quản lý quota Codex 5 giờ
 
 | Quota còn lại | Cách làm |
