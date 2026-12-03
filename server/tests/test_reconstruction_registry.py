@@ -1,6 +1,10 @@
 import json
+import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
+from zipfile import ZipFile
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -31,6 +35,33 @@ class ReconstructionRegistryTests(unittest.TestCase):
         rows = [json.loads(line) for line in path.read_text().splitlines()]
         self.assertEqual(len(rows), 16049)
         self.assertTrue(all(len(row["sha256"]) == 64 and row["size"] >= 0 for row in rows))
+
+    def test_candidate_pet_audit_distinguishes_missing_and_changed_apk_assets(self):
+        with patch.object(sys, "path", [str(ROOT), *sys.path]):
+            from tools import audit_adventure_economy as audit
+
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            config = root / "assets/res/Config"
+            config.mkdir(parents=True)
+            (config / "PokemonInfo.dat").write_bytes(b"candidate config")
+            canonical = root / "canonical"
+            canonical.mkdir()
+            (canonical / "PokemonInfo.dat").write_bytes(b"target config")
+            portrait = config.parent / "Pet/PetIcon/7.png"
+            portrait.parent.mkdir(parents=True)
+            portrait.write_bytes(b"candidate portrait")
+            apk_path = root / "fixture.apk"
+            with ZipFile(apk_path, "w") as apk:
+                apk.writestr("assets/res/Config/PokemonInfo.dat", b"target config")
+                apk.writestr("assets/res/Pet/PetIcon/7.png", b"different portrait")
+            candidate = {7: {"fightSkin": "7", "icon": "007"}}
+            with patch.object(audit, "TABLES", ("PokemonInfo",)), patch.object(audit, "CONFIG", canonical), \
+                    patch.object(audit, "table", side_effect=[{}, candidate, candidate]):
+                pet = audit.compatibility(apk_path, [root])[str(root)]["PokemonInfo"]
+            self.assertEqual(pet["different_target_assets"][7], ["Pet/PetIcon/7.png"])
+            self.assertIn("Spine/pet/007.skel", pet["missing_target_assets"][7])
+            self.assertNotIn("Pet/PetIcon/7.png", pet["missing_candidate_assets"][7])
 
 
 if __name__ == "__main__":

@@ -1,3 +1,10 @@
+## 2026-12-03 · Pet compatibility check and OpenCode index cleanup
+
+- Canonical registry 252 template IDs, alternate 257 with five alternate-only IDs (`20018–20022`). The reference APK already has the five portraits and front/back battle asset sets byte-for-byte. All five lack a canonical target template and English name. Three lack target skill dependencies. Zero new Pet activations, Gacha additions or Waydroid runs for the candidates. [Evidence and blockers](MOBILE_ASSET_COMPATIBILITY.md)
+- The audit tool now distinguishes missing from different packaged assets and has a regression fixture. 174 tests passed on `monster2_test_db`. The official launcher passed Bash syntax and `doctor`; live remains on `4b22d25` with `monster2_db`. No production writes, APK update or restart. ADB returned `No route to host`.
+- `ab36060` commits the two `.opencode` ignore rules and removes 283 existing Markdown agent files from the Git index. All 283 files were still present locally with identical hashes after removal. The 162 other artifact deletions were kept outside these changes.
+- Five-hour quota: 23% at start, 12% at final validation. Resume with the exact APK hash and a captured failing template ID from a controlled Waydroid case before touching avatar mappings. The five alternate-only candidates stay outside acquisition.
+
 ## 2026-12-03 · Arena settlement guard
 
 - `05bd3e2` fixes the missing `Reader.vector_strings()` call path by rejecting unverified Arena settlement. Request 517 opens an isolated snapshot only in the explicit QA probe. Lobby and shop remain available. No schema change.

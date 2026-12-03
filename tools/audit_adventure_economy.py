@@ -94,12 +94,18 @@ def compatibility(apk, candidates):
             new_pet_ids = stats.get("PokemonInfo", {}).get("added_ids", [])
             for item_id in new_pet_ids:
                 pet = table("PokemonInfo", source)[item_id]
-                skin = pet["fightSkin"]
+                skin = f"{int(pet['fightSkin']):03d}"
                 resources = [f"Spine/pet/{skin}{suffix}" for suffix in
                              (".png", ".atlas", ".skel", "b.png", "b.atlas", "b.skel")]
-                resources.append(f"Pet/PetIcon/{pet['icon']}.png")
-                stats["PokemonInfo"].setdefault("missing_candidate_assets", {})[item_id] = [
-                    resource for resource in resources if not (assets / resource).is_file()]
+                resources.append(f"Pet/PetIcon/{int(pet['icon'])}.png")
+                missing = [resource for resource in resources if not (assets / resource).is_file()]
+                target_missing = [resource for resource in resources if f"assets/res/{resource}" not in installed_files]
+                different = [resource for resource in resources if resource not in missing + target_missing
+                             and (assets / resource).read_bytes() != target.read(f"assets/res/{resource}")]
+                pet_stats = stats["PokemonInfo"]
+                pet_stats.setdefault("missing_candidate_assets", {})[item_id] = missing
+                pet_stats.setdefault("missing_target_assets", {})[item_id] = target_missing
+                pet_stats.setdefault("different_target_assets", {})[item_id] = different
             if new_pet_ids and all((source / f"{name}.dat").is_file() for name in
                                    ("GeneInfo", "GeneProbabilityInfo", "PetSkillInfo")):
                 stats["PokemonInfo"]["candidate_pet_links"] = candidate_pet_links(root, new_pet_ids)

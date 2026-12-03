@@ -38,6 +38,12 @@ Kiểm tra quota ở ranh giới milestone bằng nguồn có thẩm quyền, ch
 
 ## Latest Development Handoff
 
+### Pet audit · 2026-12-03 22:17 ICT
+
+- So sánh 252 template canonical với 257 template trong nguồn đối chiếu. Các ID `20018–20022` có portrait và bộ Spine trùng byte với APK tham chiếu nhưng thiếu template đích và tên EN. `20020–20022` còn thiếu dependency kỹ năng. Giữ nguyên Gacha và tutorial, 0 Pet mới được kích hoạt. [Bảng đối chiếu](docs/reconstruction/MOBILE_ASSET_COMPATIBILITY.md)
+- Audit và regression đã vào source chính. 174 test qua với `monster2_test_db`. `doctor` xác minh `monster2_db`. Live vẫn ở `4b22d25`, chưa restart hoặc đổi dữ liệu. ADB báo `No route to host`, nên không có nghiệm thu Waydroid mới.
+- `.opencode` đã được ignore ở root và thư mục lồng. Commit `ab36060` bỏ theo dõi 283 file và giữ nguyên nội dung trên ổ đĩa. `QUOTA_STATUS=12%` ở mốc kiểm thử. Bước kế tiếp của Pet là lấy APK hash và template ID của một ca avatar lỗi qua Waydroid QA, rồi đối chiếu lookup với APK đang cài.
+
 ### Runtime identity
 
 - Kiểm tra ngày 2026-12-03 lúc 21:53 ICT tại `/home/quagmihn/Project/monster2_rebuild`. Nhánh `main`, HEAD mã đã kiểm thử `05bd3e2a8579990a1bc6483b749315d1b7ba8034` trước commit bàn giao. Working tree có 162 lượt xóa artifact cục bộ từ trước, nằm ngoài các commit này.
