@@ -1,3 +1,7 @@
+## 2026-12-03 · Repository handoff
+
+- The [root README](../../README.md) is now the entry point for architecture, setup, tests and feature status. The [repository audit](REPOSITORY_CLEANUP_REPORT.md) records retained evidence and removed QA manifests. The handoff publishes the checked milestones with the gameplay acceptance scope below.
+
 ## 2026-12-03 · Seven-day window and production smoke
 
 - Latest tested server revision `4b22d25913549bf16a35b1e9faad837588cfa847`. PostgreSQL/TCP/Lua regression suite passed 173/173 using `monster2_test_db`. The Seven-day change rejects expired transactions at the cutoff enforced by the installed APK.
