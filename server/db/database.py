@@ -1912,10 +1912,7 @@ class Database:
                 return None
             age = now - char["created_at"].timestamp()
             values = json.loads(char["game_values"])
-            # Local private server: keep 7-day content accessible for testing.
-            # Original had an upper 7-day expiry (< 7*86400); we preserve the
-            # per-day unlock progression but do not expire the event window.
-            if age < (gift["openDay"] - 1) * 86400 or values.get(key) == 1:
+            if not (gift["openDay"] - 1) * 86400 <= age < 7 * 86400 or values.get(key) == 1:
                 return None
             if not await eligible(conn, char_id, char["level"], gift["sevenQuestType"], gift["needCondition"]):
                 return None

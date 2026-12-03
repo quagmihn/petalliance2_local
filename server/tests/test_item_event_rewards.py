@@ -82,8 +82,14 @@ class ItemEventRewards(unittest.IsolatedAsyncioTestCase):
             result = await self.send(391, Writer().u32(24).u32(0).bytes())
             self.assertEqual([msg for msg, _ in result], [112, 262, 3141, 390])
             self.assertEqual(await self.stack(38056), 10)
-        with patch("handlers.events.time.time", return_value=day_one + 7 * 86400):
+        with patch("handlers.events.time.time", return_value=stored.timestamp() + 7 * 86400):
             self.assertEqual(await self.send(391, Writer().u32(110).u32(0).bytes()), [(390, b"\x01\x00")])
+            await self.db.pool.execute("UPDATE characters SET diamond=800 WHERE char_id=$1", self.char_id)
+            self.assertEqual(await self.send(391, Writer().u32(23).u32(0).bytes()), [(390, b"\x01\x00")])
+            self.assertEqual(await self.db.pool.fetchval(
+                "SELECT diamond FROM characters WHERE char_id=$1", self.char_id), 800)
+            self.assertEqual(await self.db.pool.fetchval(
+                "SELECT count(*) FROM pets WHERE char_id=$1", self.char_id), 1)
         self.assertEqual(await self.db.character_values(self.char_id, ["seven1", "seven24", "seven110"]),
                          {"seven1": 1, "seven24": 1, "seven110": 0})
 
@@ -106,7 +112,10 @@ class ItemEventRewards(unittest.IsolatedAsyncioTestCase):
             with patch("handlers.events.time.time", return_value=stored.timestamp() + 3600 + (day - 1) * 86400):
                 for gift in gifts:
                     request = Writer().u32(gift["id"]).u32(0).bytes()
-                    result = await self.send(391, request)
+                    outcomes = await asyncio.gather(self.send(391, request), self.send(391, request))
+                    rejected = [(390, b"\x01\x00")]
+                    self.assertEqual(outcomes.count(rejected), 1)
+                    result = next(outcome for outcome in outcomes if outcome != rejected)
                     self.assertEqual(result[-1][0], 390)
                     self.assertEqual(Reader(result[-1][1]).u16(), 0)
                     self.assertEqual(await self.send(391, request), [(390, b"\x01\x00")])
