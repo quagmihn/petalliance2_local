@@ -1,6 +1,11 @@
 - 2026-11-29: P6 seven-day server expiry removed / client day clamp patched in decoded_lua (needs rebuild+verify); skill book lang_en keys added; grant script drafted (not applied).
 # Implementation backlog
 
+## 2026-12-03 · Next milestone
+
+1. Recover ADB connectivity to Waydroid. With `monster2_test_db` and the Arena replay probe off, verify from the QA UI that Challenge returns a rejection, the lobby stays usable, the score is unchanged, and the shop can still open. Record the wire ACK and installed APK identity. The guard is committed locally in `05bd3e2` and production rollout is pending this check.
+2. Arena still needs authoritative combat results and history. Team Battle and Laboratory remain separate milestones. Positive Seven-day production acceptance requires an eligible controlled character. Do not expand Adventure in this cycle.
+
 ## 2026-12-03 · Release gate
 
 - Seven-day: the backend matches the installed APK's expiry. The Day 1 free and paid paths passed on the isolated Android fixture. A positive production claim still requires an eligible QA character. The current scope is 31 of 111 configured rows.

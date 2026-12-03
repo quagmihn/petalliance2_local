@@ -1,5 +1,13 @@
 # Arena initialization and Android replay
 
+## 2026-12-03 · Settlement guard on canonical source
+
+Commit `05bd3e2` removes the unverified settlement path. The prior request 699 handler called a missing `Reader.vector_strings()` method and had no server-verified result. Request 699 now receives 683/code 1. The challenge snapshot is available only under the explicit replay probe on the `test` launcher profile. Regular Challenge receives 589/code 1. Lobby and shop behavior are unchanged.
+
+The PostgreSQL regression reproduces the old exception and checks the guard across profiles. The full 173-test suite passed. A framed TCP run using `server/run_all.sh test` confirmed that repeated settlement is rejected, the score stays unchanged and the client connection can still fetch the Arena lobby. The guard is pending deployment and Waydroid UI verification. The entry below describes earlier source and acceptance.
+
+## Earlier lobby and replay evidence
+
 As of 2026-12-03 the recorded lobby and shop acceptance still applies to their respective earlier revisions. The backend has fight startup and a local point update, while authoritative combat, history playback and award settlement have no end-to-end acceptance. This cycle did not promote Arena to `WAYDROID_VERIFIED` for combat.
 
 The installed version 7 APK opens Arena with 277/51, loads the formation with 460/416, and renders three opponents from 317/356. Ranking uses 1175/1239, opponent inspection 1235/1305, and battle history 267/265. Each response follows its Lua decoder. Eight stable local profiles use configured MonsterGroupManInfo and MonstrosityInfo opponents with valid Pokémon, skills and formation.

@@ -19,3 +19,46 @@
 
 - Start with the [project README](README.md), then resume from [Execution checkpoint](docs/reconstruction/EXECUTION_CHECKPOINT.md) and [Implementation backlog](docs/reconstruction/IMPLEMENTATION_BACKLOG.md).
 - Seven-day claims and diamond offers share the time window based on `characters.created_at`. The installed APK closes the event after seven elapsed days. Keep tests on `monster2_test_db` and use a controlled clock for day boundaries.
+
+## Quản lý quota Codex 5 giờ
+
+| Quota còn lại | Cách làm |
+| --- | --- |
+| Trên 20% | Làm từng milestone gameplay độc lập. |
+| 10–20% | Hoàn tất milestone nhỏ đang làm, chạy test tập trung và ghi checkpoint. Hoãn subsystem lớn. |
+| 5–dưới 10% | Dừng tính năng mới. Ưu tiên ổn định, regression, tích hợp và bàn giao. |
+| Dưới 5% | `HANDOFF_ONLY`: bảo toàn thay đổi đã xác minh, kiểm tra launcher, chạy kiểm tra ngắn nếu đủ quota, ghi bàn giao và commit an toàn. Hoãn tính năng, migration, refactor và điều tra dài. |
+
+Kiểm tra quota ở ranh giới milestone bằng nguồn có thẩm quyền, chẳng hạn `account/rateLimits/read` của Codex App Server với cửa sổ 300 phút. Khi không lấy được một kết quả rõ ràng, ghi `QUOTA_STATUS=UNKNOWN`, bàn giao sớm và không suy diễn từ token, context hay thời gian. Mỗi milestone cần có thể commit độc lập.
+
+## Latest Development Handoff
+
+### Runtime identity
+
+- Kiểm tra ngày 2026-12-03 lúc 21:53 ICT tại `/home/quagmihn/Project/monster2_rebuild`. Nhánh `main`, HEAD mã đã kiểm thử `05bd3e2a8579990a1bc6483b749315d1b7ba8034` trước commit bàn giao. Working tree có 162 lượt xóa artifact cục bộ từ trước, nằm ngoài các commit này.
+- Launcher `server/run_all.sh`. Profile production thực tế là `local`, phục vụ `monster2_db` với role `monster2` tại HTTP `192.168.240.1:8080` (PID 13404) và TCP `192.168.240.1:5568` (PID 13405). Cả hai process lấy mã từ `server/`, đang chạy revision `4b22d25913549bf16a35b1e9faad837588cfa847`.
+- Doctor xác nhận APK tham chiếu `com.petalliance2.sea` v7 có SHA256 `174dbd6b96e5f98ac9951c0105f1898e6837ebc60b45e1417f049eb3e11f7ddd`. APK cài trên Waydroid khớp trong lần nghiệm thu trước. Phiên này ADB báo `No route to host` nên chưa đo lại APK trên thiết bị.
+
+### Completed work
+
+- **Chặn settlement Arena chưa xác minh** (`05bd3e2`). `server/handlers/arena.py` trước đó gọi `Reader.vector_strings()` không tồn tại ở request 699. Nhánh trả điểm cũng thiếu kết quả trận được server xác minh. Handler hiện từ chối 699 bằng ACK 683/code 1, và chỉ mở snapshot 517 trong profile `test` có cờ `LOCAL_ARENA_REPLAY_PROBE=1`. `server/game_socket.py` bỏ trạng thái trận tạm không còn được dùng. Lobby và Arena Shop giữ nguyên.
+- **Kiểm thử:** `server/tests/test_system_milestone.py` tái hiện `AttributeError` trước bản sửa. Sau sửa, cả 173 test qua với `monster2_test_db`. TCP qua launcher `test` xác minh lobby, snapshot QA, hai lần từ chối 699, phiên vẫn dùng được và điểm giữ nguyên. Waydroid và production chưa nghiệm thu bản sửa này.
+
+### Incomplete work
+
+| Tính năng | Trạng thái, blocker và bước kế tiếp |
+| --- | --- |
+| Arena | Lobby và shop đã có. Thiếu kết quả trận có thẩm quyền và replay/history tương thích. Lỗi `AttributeError` của 699 đã có regression qua. Còn thiếu ca nhấn Challenge trên Waydroid QA. Xem `server/handlers/arena.py`, `server/arena_shop.py` và [Arena runtime](docs/reconstruction/ARENA_FULL_RUNTIME.md). |
+| Team Battle | Đã nhận diện luồng `TeamCopyInfo`/`TeamSend`. Thiếu handler đã xác minh cho đội, trạng thái sẵn sàng, trận và phần thưởng. Chưa có test runtime mới. Sau Arena, kiểm kê hợp đồng đã biết và giữ riêng với PvE. Xem [Team Battle](docs/reconstruction/TEAM_BATTLE_ACCEPTANCE.md) và protocol registry. |
+| Laboratory | Chưa có mapping handler được xác minh và chưa có test runtime. Chờ căn cứ về khởi tạo, hành động, tài nguyên và kết quả. Xem [Laboratory](docs/reconstruction/LABORATORY_ACCEPTANCE.md). |
+| Seven-day | Quà và mua kim cương ngày 1 đã qua Waydroid QA, còn production mới xác minh hết hạn. Phiên này chưa có nhân vật QA production đủ điều kiện. Ca tiếp theo dùng nhân vật QA đủ hạn tự nhiên và kiểm tra lại sau cold relogin. Xem `server/handlers/events.py`, `server/db/database.py` và [Seven-day](docs/reconstruction/SEVEN_DAY_COMPLETE_ACCEPTANCE.md). |
+
+### Quota, deployment và Git
+
+- `QUOTA_STATUS=41%` lúc 21:53 ICT theo cửa sổ 5 giờ của App Server, giảm từ 46% lúc bắt đầu. Không vào `HANDOFF_ONLY`. Chốt sau một milestone. Hoãn nghiệm thu UI do ADB. Team Battle, Laboratory, Seven-day production và mở rộng Adventure nằm ngoài thay đổi phiên này.
+- Bản sửa đã tích hợp vào canonical `main`. Launcher và `doctor` qua kiểm tra. Launcher `test` thực sự nạp bản sửa trên `monster2_test_db` và đã dừng sau smoke test. Production giữ revision trước, chưa restart hoặc đổi schema. Không có migration cần áp dụng cho bản vá này.
+- Remote `origin/main` vẫn tại `62d2d7ffd319936202827cec26fa9eb79d338ee5`, đã xác minh qua GitHub Git. Commit guard và commit bàn giao được giữ cục bộ. Phiên này không thực hiện push. Không có xung đột Git hay lỗi xác thực mới.
+
+### Next task
+
+Khôi phục kết nối ADB cho Waydroid QA. Chạy `server/run_all.sh test` trỏ đến `monster2_test_db` trên bridge riêng, với `PAYMENT_PROVIDER=local`, `LOCAL_PAYMENT_SANDBOX=1`, `LOCAL_NPC_ARENA=1` và `LOCAL_ARENA_REPLAY_PROBE=0`. Mở Arena và nhấn Challenge. Nghiệm thu khi QA nhận `589/code 1`, vẫn dùng được lobby và shop, và giữ nguyên điểm Arena. Ghi APK hash và log cùng phiên trước khi cân nhắc rollout bản guard.

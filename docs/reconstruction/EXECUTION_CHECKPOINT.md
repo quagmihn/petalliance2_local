@@ -1,3 +1,10 @@
+## 2026-12-03 · Arena settlement guard
+
+- `05bd3e2` fixes the missing `Reader.vector_strings()` call path by rejecting unverified Arena settlement. Request 517 opens an isolated snapshot only in the explicit QA probe. Lobby and shop remain available. No schema change.
+- 173 tests passed on `monster2_test_db`. Framed TCP via the canonical test launcher confirmed lobby and practice startup, two rejected settlements without an Arena score change, and a usable connection afterwards. The QA service was stopped. Live `monster2_db` still runs `4b22d25` with its existing HTTP/TCP processes.
+- Waydroid reported a running session, but ADB returned `No route to host`. Production deployment and Waydroid UI acceptance for the guard are pending. See [Arena runtime](ARENA_FULL_RUNTIME.md) and the exact next QA step in [AGENTS.md](../../AGENTS.md).
+- The app server reported 41% of the five-hour quota remaining at the milestone checkpoint. `HANDOFF_ONLY` was not triggered. The guard and handoff are local on canonical `main`. The last confirmed remote HEAD is `62d2d7f`.
+
 ## 2026-12-03 · Repository handoff
 
 - The [root README](../../README.md) is now the entry point for architecture, setup, tests and feature status. The [repository audit](REPOSITORY_CLEANUP_REPORT.md) records retained evidence and removed QA manifests. The handoff publishes the checked milestones with the gameplay acceptance scope below.
