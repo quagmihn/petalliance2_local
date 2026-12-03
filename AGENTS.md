@@ -38,6 +38,12 @@ Kiểm tra quota ở ranh giới milestone bằng nguồn có thẩm quyền, ch
 
 ## Latest Development Handoff
 
+### Pet đỏ · 2026-12-03 22:27 ICT
+
+- Canonical `main`, baseline code `07d9825`. Kiểm kê 52 ID đỏ qua hai nguồn, 46 ở registry đích và 43 trong Supreme. `184` có tên TW và qua kiểm tra tĩnh kỹ năng/asset, nhưng bộ lọc EN hiện tại loại khỏi pool. `20018/20019` có asset và ID dependency kỹ năng, vẫn thiếu template đích. 0 kích hoạt, 0 thêm vào Gacha. [Đối chiếu ID](docs/reconstruction/MOBILE_ASSET_COMPATIBILITY.md)
+- Bash syntax và `./server/run_all.sh doctor` qua, doctor xác nhận `monster2_db` với role `monster2`. Live HTTP/TCP vẫn ở PID `13404/13405`, revision gần nhất ghi nhận `4b22d25`. Không restart, đổi launcher hoặc sửa DB. ADB rỗng và Waydroid container `FROZEN`. APK cài và nghiệm thu gameplay chưa kiểm tra được trong lượt này.
+- Quota 5 giờ từ App Server 7% đầu lượt, 5% trước bàn giao. Commit lượt này chỉ gồm tài liệu tại canonical root. Giữ 162 lượt xóa artifact có sẵn ngoài commit. Không push. Việc đầu tiên phiên sau là khôi phục ADB, lấy hash APK cài và kiểm tra avatar/tên `184` trên tài khoản QA với `server/run_all.sh test` và `monster2_test_db`. [Checkpoint](docs/reconstruction/EXECUTION_CHECKPOINT.md)
+
 ### Pet audit · 2026-12-03 22:17 ICT
 
 - So sánh 252 template canonical với 257 template trong nguồn đối chiếu. Các ID `20018–20022` có portrait và bộ Spine trùng byte với APK tham chiếu nhưng thiếu template đích và tên EN. `20020–20022` còn thiếu dependency kỹ năng. Giữ nguyên Gacha và tutorial, 0 Pet mới được kích hoạt. [Bảng đối chiếu](docs/reconstruction/MOBILE_ASSET_COMPATIBILITY.md)

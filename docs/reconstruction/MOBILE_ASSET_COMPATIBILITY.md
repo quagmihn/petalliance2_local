@@ -1,5 +1,20 @@
 # Mobile asset compatibility
 
+## 2026-12-03 · Supreme và hai ứng viên 20018/20019
+
+| Kiểm kê theo `PokemonInfo.rarePoint=6` | Số ID | Kết quả |
+| --- | ---: | --- |
+| `apk_extracted/assets` (registry canonical) | 46 | 44 có cấu hình khởi tạo kỹ năng, portrait và bộ Spine qua bộ lọc tĩnh. |
+| `apk_raw/unpacked/assets` (nguồn đối chiếu) | 52 | 46 ID chung, cộng `176` và `20018–20022`. ID `176` có rarity `3` trong registry canonical. |
+| Có trong Supreme canonical | 43 | `183, 198, 201, 207–209, 211–225, 227–231, 20001–20014, 20016–20017, 50000`. |
+| Canonical ngoài Supreme | 3 | `184` qua kiểm tra tĩnh nhưng bị lọc tên EN. `10020` và `20000` có `useType=1`, ngoài luồng khởi tạo Pet chiến đấu. |
+
+Rarity được đọc từ `rarePoint`. Nhãn rank S/SS/SSS không tham gia phép đếm. Supreme tải từ `server/config/expanded_play_draw.json`, SHA256 `278f1382dddeb712331110c943532f4482fd8b2a6c94c7250fc7d570ce3d7f37`.
+
+- `20018` và `20019` đều chưa kích hoạt. Có chỉ số trong nguồn đối chiếu, các ID dependency kỹ năng hiện diện và asset trùng với APK tham chiếu. Cả hai thiếu dòng template trong bảng đích của client và server. Chính sách cho phép tên tiếng Trung loại bỏ yêu cầu có bản dịch EN, nhưng không giải quyết phần template đích còn thiếu.
+- `184` là ứng viên duy nhất ngoài Supreme đạt kiểm tra tĩnh. `lang_tw.db` có tên và giá trị trong `lang_en.db` trống. `server/draw_expansion.py` và `server/local_draw.py` vẫn dùng bộ lọc EN. Chưa xác minh APK đang chạy hiển thị tên TW trong locale chơi hiện tại.
+- Kết quả lượt này là 0 kích hoạt, 0 thêm vào Supreme và 0 nghiệm thu Waydroid. ADB không liệt kê thiết bị, container báo `FROZEN`. Các kiểm tra khởi tạo ở đây chỉ đọc registry và metadata kỹ năng. Collection, formation, combat và relogin chưa được thực hiện cho các ứng viên.
+
 ## 2026-12-03 · Kiểm kê Pet và đối chiếu APK
 
 `apk_extracted/assets` báo phiên bản tài nguyên `1.0.128745` và khớp các bảng Pet đã kiểm tra trong APK tham chiếu `dist/monster2-super-evolution-local.apk`. `apk_raw/unpacked/assets` báo `1.0.107843`. Do đó, năm ID chỉ có ở bộ 257 dòng là ứng viên từ bộ đối chiếu, chưa có trong 252 template canonical của client đích. Trong 252 ID chung, 37 bản ghi giống nhau và 215 bản ghi khác. Các số dưới đây là template ID, không phải UID Pet sở hữu.
