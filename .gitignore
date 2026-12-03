@@ -1,21 +1,48 @@
-# Ignore all files with .apk extension
-*.apk
-
-# Ignore all files within the 'dist' directory
-/dist/
-
-# Ignore all files within the 'opencode' directory
-/opencode/
-# Local Python and runtime output
+# Python tools and build output
 __pycache__/
-*.pyc
+*.py[cod]
+.venv/
+venv/
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+/htmlcov/
+/build/
+
+# Android build output and signing material
+/dist/
+*.apk
+*.aab
+*.idsig
+*.jks
+*.keystore
+*.p12
+*.pfx
+
+# Local configuration and database backups
+.env
+.env.*
+!.env.example
+!.env.*.example
+.pgpass
+*.dump
+*.backup
+
+# Runtime, fixtures and editor files
 *.log
 *logcat*.txt
-/server/.env.play
-*.dump
-*.keystore
-*.idsig
+/server.txt
+*.tmp
+*.swp
+.idea/
+.vscode/
+/opencode/
+/artifacts/**/fixture.json
+/artifacts/**/*-fixture.json
+
+# Local artifacts from prior QA runs. Keep tracked evidence and resource trees.
 /artifacts/clean-play-20261118/
 /artifacts/legacy-pet-compat-20261118/
 /artifacts/production-predeploy-20261118/
@@ -28,6 +55,3 @@ __pycache__/
 /artifacts/content-continuation-20261124/
 /artifacts/dist-cleanup-20261124/
 /artifacts/gameplay-runtime-20261124/
-/server.txt
-
-/server/.env.production
