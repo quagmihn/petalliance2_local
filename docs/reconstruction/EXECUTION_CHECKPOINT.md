@@ -1,10 +1,17 @@
-## 2026-12-03 · Pet compatibility check and OpenCode index cleanup
+## 2026-12-03 · HANDOFF_ONLY trước đồng bộ Git
+
+- App Server báo 4% quota 5 giờ. `20018/20019` chưa kích hoạt, Waydroid chưa nghiệm thu. Chỉ rà soát Git và tài liệu, để nguyên 162 lượt xóa artifact cục bộ ngoài commit.
+- `bash -n server/run_all.sh` và `./server/run_all.sh doctor` qua tại `2bd1c6e`. Doctor xác nhận `monster2_db`, role `monster2` và hash APK tham chiếu. Launcher và runtime production không thay đổi trong lượt bàn giao.
+- Bước tiếp theo là khôi phục ADB, lấy hash APK cài và kiểm tra tên cùng avatar `184` qua launcher `test` với tài khoản QA trên `monster2_test_db`.
+
 ## 2026-12-03 · Pet đỏ và bàn giao QA
 
 - Canonical `main`, baseline code `07d9825`. Có 52 ID rarity đỏ khi gộp hai nguồn. Registry đích có 46, Supreme hiện có 43. ID `184` qua kiểm tra tĩnh ngoài pool, có tên TW và bị bộ lọc EN chặn. Hai ID `20018/20019` thiếu template đích dù đã có asset và ID dependency kỹ năng. 0 kích hoạt và 0 thêm vào Gacha. [Danh sách ID và phương pháp](MOBILE_ASSET_COMPATIBILITY.md)
 - Kiểm tra tĩnh catalog có assertion kiểm tra quan hệ giữa tập đủ kỹ năng, đủ asset và Supreme. `bash -n server/run_all.sh` và `./server/run_all.sh doctor` qua. Doctor kết nối `monster2_db` role `monster2` và kiểm tra APK tham chiếu khớp manifest. ADB không thấy thiết bị, container `FROZEN`. Chưa đo lại APK đã cài hoặc thực hiện test gameplay/QA database trong lượt này.
 - HTTP PID `13404` và TCP PID `13405` vẫn lắng nghe. Mốc live gần nhất ghi nhận `4b22d25`. Chỉ cập nhật tài liệu, không có thay đổi gameplay hoặc migration chờ triển khai. Không restart hoặc push. Giữ 162 lượt xóa artifact có sẵn ngoài commit.
 - Quota 5 giờ của App Server ghi 7% đầu lượt và 5% trước khi bàn giao. Bước đầu phiên sau là khôi phục ADB, đo hash APK cài rồi kiểm tra avatar và tên `184` trên tài khoản QA chạy từ launcher `test` với `monster2_test_db`. Ghi locale, template ID và log avatar cùng phiên.
+
+## 2026-12-03 · Pet compatibility check and OpenCode index cleanup
 
 - Canonical registry 252 template IDs, alternate 257 with five alternate-only IDs (`20018–20022`). The reference APK already has the five portraits and front/back battle asset sets byte-for-byte. All five lack a canonical target template and English name. Three lack target skill dependencies. Zero new Pet activations, Gacha additions or Waydroid runs for the candidates. [Evidence and blockers](MOBILE_ASSET_COMPATIBILITY.md)
 - The audit tool now distinguishes missing from different packaged assets and has a regression fixture. 174 tests passed on `monster2_test_db`. The official launcher passed Bash syntax and `doctor`; live remains on `4b22d25` with `monster2_db`. No production writes, APK update or restart. ADB returned `No route to host`.

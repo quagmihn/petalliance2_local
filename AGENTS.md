@@ -38,6 +38,12 @@ Kiểm tra quota ở ranh giới milestone bằng nguồn có thẩm quyền, ch
 
 ## Latest Development Handoff
 
+### HANDOFF_ONLY · 2026-12-03 22:39 ICT
+
+- Quota 5 giờ từ App Server còn 4%. `20018/20019` chưa kích hoạt và chưa nghiệm thu Waydroid. Bản kiểm kê ở `2bd1c6e`. Chỉ bàn giao Git và tài liệu. 162 lượt xóa artifact cục bộ nằm ngoài commit.
+- Kiểm tra cú pháp launcher và `doctor` qua tại `2bd1c6e`. Doctor xác nhận `monster2_db`, role `monster2` và hash APK tham chiếu khớp manifest. Không restart, sửa APK hoặc ghi production.
+- Phiên sau khôi phục ADB, lấy hash APK cài rồi kiểm tra tên và avatar `184` trên tài khoản QA qua `server/run_all.sh test` với `monster2_test_db`. [Checkpoint](docs/reconstruction/EXECUTION_CHECKPOINT.md)
+
 ### Pet đỏ · 2026-12-03 22:27 ICT
 
 - Canonical `main`, baseline code `07d9825`. Kiểm kê 52 ID đỏ qua hai nguồn, 46 ở registry đích và 43 trong Supreme. `184` có tên TW và qua kiểm tra tĩnh kỹ năng/asset, nhưng bộ lọc EN hiện tại loại khỏi pool. `20018/20019` có asset và ID dependency kỹ năng, vẫn thiếu template đích. 0 kích hoạt, 0 thêm vào Gacha. [Đối chiếu ID](docs/reconstruction/MOBILE_ASSET_COMPATIBILITY.md)
