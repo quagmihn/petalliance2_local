@@ -55,3 +55,7 @@ venv/
 /artifacts/content-continuation-20261124/
 /artifacts/dist-cleanup-20261124/
 /artifacts/gameplay-runtime-20261124/
+
+# OpenCode local configuration and sessions
+.opencode/
+**/.opencode/
