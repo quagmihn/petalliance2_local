@@ -60,6 +60,10 @@ async def handle(session, request, payload):
     fail = (ack, Writer().u16(1).bytes())
     if not enabled("LOCAL_NPC_ARENA") or session.char_id is None:
         return fail
+    # The snapshot probe has no server-verified result to settle.
+    if request == 699 or (request == 517 and not (
+            os.getenv("MONSTER2_LAUNCH_PROFILE") == "test" and enabled("LOCAL_ARENA_REPLAY_PROBE"))):
+        return fail
     char = await session.db.pool.fetchrow("SELECT level,game_values FROM characters WHERE char_id=$1", session.char_id)
     values = json.loads(char["game_values"])
     if not freedom(values) and char["level"] < table("GlobalConfigAddInfo")[24002]["values"][0]:
@@ -95,7 +99,6 @@ async def handle(session, request, payload):
                 body.u32(1)
         elif request == 517 and attack_rank in roster and fighters:
             battle_id = f"local-practice-{uuid4().hex}"
-            session.arena_battle = {"id": battle_id, "rank": attack_rank}
             body.string(battle_id).vector_strings([pet_json(pet) for pet in fighters])
             body.vector_strings(roster[attack_rank][1]).string(battle_id).u32(session.world_id)
             body.vector_strings([pet_json(pet) for pet in rows if pet["slot_index"] >= 3])
@@ -129,17 +132,4 @@ async def handle(session, request, payload):
         reader.finish()
     elif request == 16:
         reader.finish()
-    elif request == 699:
-        battle_id = reader.string(); is_win = reader.u32(); _report = reader.vector_strings(); reader.finish()
-        pending = getattr(session, "arena_battle", None)
-        if not pending or pending.get("id") != battle_id:
-            return fail
-        gain = 20 if is_win == 1 else (5 if is_win == 0 else 0)
-        await session.db.pool.execute(
-            """UPDATE characters SET game_values = jsonb_set(
-                   COALESCE(game_values,'{}'::jsonb), '{arenascore}',
-                   to_jsonb(COALESCE((game_values->>'arenascore')::int,0) + $2), true)
-               WHERE char_id=$1""",
-            session.char_id, gain)
-        session.arena_battle = None
     return ack, body.bytes()

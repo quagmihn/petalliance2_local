@@ -424,9 +424,19 @@ class SystemMilestone(unittest.IsolatedAsyncioTestCase):
             roster = Reader((await self.send(317, Writer().u32(len(opponents()) + 1).bytes()))[0][1])
             self.assertEqual((roster.u16(), roster.u8()), (0, 3))
             npc = json.loads(roster.string())
-            result = Reader((await self.send(517, Writer().u32(npc["rank"]).u32(1).u8(0).bytes()))[0][1])
+            challenge = Writer().u32(npc["rank"]).u32(1).u8(0).bytes()
+            result = Reader((await self.send(517, challenge))[0][1])
             self.assertEqual(result.u16(), 0)
-            self.assertTrue(result.string().startswith("local-practice-"))
+            battle_id = result.string()
+            self.assertTrue(battle_id.startswith("local-practice-"))
             self.assertEqual((result.u8(), json.loads(result.string())["objID"]), (1, pet["pet_uid"]))
             self.assertGreater(result.u8(), 0)
+            end = Writer().string(battle_id).u32(1).vector_strings([]).bytes()
+            for _ in range(2):
+                self.assertEqual(await self.send(699, end), [(683, b"\x01\x00")])
             self.assertEqual((await self.db.character_values(self.char_id, ["arenascore"]))["arenascore"], 0)
+
+            for settings in ({"LOCAL_ARENA_REPLAY_PROBE": "0"}, {"MONSTER2_LAUNCH_PROFILE": "local"}):
+                with self.subTest(settings=settings), patch.dict(os.environ, settings):
+                    self.assertEqual(await self.send(517, challenge), [(589, b"\x01\x00")])
+                    self.assertEqual(Reader((await self.send(277))[0][1]).u16(), 0)
