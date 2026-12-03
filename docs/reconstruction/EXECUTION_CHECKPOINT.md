@@ -1,3 +1,10 @@
+## 2026-12-03 · Seven-day window and production smoke
+
+- Latest tested server revision `4b22d25913549bf16a35b1e9faad837588cfa847`. PostgreSQL/TCP/Lua regression suite passed 173/173 using `monster2_test_db`. The Seven-day change rejects expired transactions at the cutoff enforced by the installed APK.
+- Waydroid QA on the test profile verified the Day 1 free claim, the 800-diamond offer, wallet and rewards, and cold relogin. The temporary QA account binding was restored. Official `local` profile now runs from the canonical checkout on `monster2_db` as `monster2`. Production cold login and Seven-day expired state were verified; positive production claim/purchase is pending an eligible controlled character.
+- No migration. The prestart production archive restored in isolation. Runtime identity and evidence are in [launcher parity](LAUNCHER_PARITY_REPORT.md) and [Seven-Day acceptance](SEVEN_DAY_COMPLETE_ACCEPTANCE.md).
+- Team Battle, Laboratory and full Arena combat are still open. Preserve the existing artifact deletions and `AGENTS.md` edits. The requested cleanup, README and GitHub release remain gated on production gameplay acceptance. `origin/main` was verified at `ea727b2bc8477f793db11c2633e8f39c22641cb5`.
+
 ## 2026-11-29 · Follow-up execution (P0/P1/P3/P6 partial)
 
 - P0: re-verified runtime (HTTP 101434 8080, TCP 101435 5568, monster2_db/monster2), minh 6:2, APK dafb7f8c...v7 installed. Backup `/tmp/opencode/monster2_backups/monster2_db_20261129_005957_pre_p0.dump`.

@@ -1,5 +1,9 @@
 # Content coverage
 
+## 2026-12-03 · Seven-day transaction regression
+
+Coverage remains 31 of 111 configured rows. PostgreSQL checks all seven opening days for free gifts and diamond offers, concurrent duplicates and the exact day-8 boundary. Day 1 gift and offer were repeated through Waydroid on `monster2_test_db`, with TCP ACKs, committed rewards, and cold relogin evidence. See [Seven-Day acceptance](SEVEN_DAY_COMPLETE_ACCEPTANCE.md).
+
 ## 2026-11-26 · Private freedom and expanded economy
 
 | Mechanism | Established coverage | Acceptance |

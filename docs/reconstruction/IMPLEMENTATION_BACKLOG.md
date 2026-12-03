@@ -1,6 +1,12 @@
 - 2026-11-29: P6 seven-day server expiry removed / client day clamp patched in decoded_lua (needs rebuild+verify); skill book lang_en keys added; grant script drafted (not applied).
 # Implementation backlog
 
+## 2026-12-03 · Release gate
+
+- Seven-day: the backend matches the installed APK's expiry. The Day 1 free and paid paths passed on the isolated Android fixture. A positive production claim still requires an eligible QA character. The current scope is 31 of 111 configured rows.
+- Arena: lobby and shop have previous acceptance. A complete battle, authoritative settlement and replay/history remain unverified. Prior lobby or settlement ACKs cannot qualify the full gameplay path for release.
+- Team Battle and Laboratory have no new implementation or acceptance. Repository cleanup, root README and GitHub push remain pending the requested production acceptance gate. The starting tree contained 174 artifact deletions and a modified `AGENTS.md`; keep those preserved and separate from milestone commits.
+
 ## After Arena lobby and shared rewards
 
 1. Reproduce a real Arena replay with the original BattleMgr in a headless harness. Follow BattleMapMgr, BattleCotroller and the 831/ntf.mxmevo.battleNtf command. Verify per-turn snapshots, termination and reconnect in a headless harness. Then verify the distinct history notification 278 and snapshot parts 645/642/643. Once Android plays the stream, enable the official challenge, transactionally settle attempts, rank, score and missions, then buy an Arena Shop item with earned score.

@@ -1,6 +1,14 @@
 # Monster2 official runtime checkpoint
 
-Updated 2026-11-29. The official private server runs the authoritative `server/run_all.sh local` at `d6642433fed0882a04bef997b0ee8cab0ee36bb4`, HTTP 8080 and TCP 5568 on `192.168.240.1`. PostgreSQL is `monster2_db` as role `monster2`. The official Waydroid APK is `com.petalliance2.sea` version 7 with SHA256 `174dbd6b96e5f98ac9951c0105f1898e6837ebc60b45e1417f049eb3e11f7ddd`.
+## 2026-12-03 · Seven-day milestone
+
+The official launcher started `4b22d25913549bf16a35b1e9faad837588cfa847` on `monster2_db` as `monster2`. The prior Seven-day expiry failure is fixed and the full suite passed 173 tests with PostgreSQL. Actual Waydroid claims and purchases passed on the isolated test profile. Production cold login and the expired UI state were verified separately. Team Battle, Laboratory and full Arena acceptance remain open. The GitHub release remains pending the production acceptance gate.
+
+[Seven-Day acceptance](docs/reconstruction/SEVEN_DAY_COMPLETE_ACCEPTANCE.md) · [Launcher parity](docs/reconstruction/LAUNCHER_PARITY_REPORT.md) · [Execution checkpoint](docs/reconstruction/EXECUTION_CHECKPOINT.md)
+
+## 2026-11-29 · Historical runtime
+
+The official private server ran `server/run_all.sh local` at `d6642433fed0882a04bef997b0ee8cab0ee36bb4`, HTTP 8080 and TCP 5568 on `192.168.240.1`. PostgreSQL was `monster2_db` as role `monster2`. The Waydroid APK was `com.petalliance2.sea` version 7 with SHA256 `174dbd6b96e5f98ac9951c0105f1898e6837ebc60b45e1417f049eb3e11f7ddd`.
 
 - Super Evolution is `PRODUCTION_WAYDROID_VERIFIED` for Katty and Pisces. The private profile waives Relation helpers, releases existing links and preserves the helpers. Both real 729/728 actions and cold relogin succeeded on controlled live QA character 7. Main character `minh` 6:2 was queried read-only in this cycle.
 - Normal Jungle 6, Puzzle 7, Trap 8, Broken Road 9, Hive 10, Death Valley 11 and Stonehenge 12 are `PRODUCTION_WAYDROID_VERIFIED`. All kept crown mask 15 after relogin. Jungle exercised the pickup-linked portal and Sweep x1/x10. Trap verified pickup replay. Hive granted Pygon and opened Desert. World capture was verified with Ampall, and the official APK retried and captured Xerasaur and Hamstinn after misses.
