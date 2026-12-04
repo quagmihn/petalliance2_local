@@ -1,3 +1,12 @@
+## 2026-12-04 · Adventure QA, Temple Normal
+
+- Waydroid và ADB hoạt động lại sau khi khởi động session, mở UI và kết nối bridge. APK chính đang cài có SHA256 `174dbd6b96e5f98ac9951c0105f1898e6837ebc60b45e1417f049eb3e11f7ddd`. Alias QA đăng nhập trên `monster2_test_db`, role `quagmihn`, cổng `18080/15568`. Launcher canonical chạy revision `9861aed` trên `monster2_db`, role `monster2`, cổng `8080/5568`, HTTP/TCP PID `31943/31944`. Các thao tác gameplay production trong lượt này dành cho nhân vật QA đã có.
+- Tomb 16 có mask `15` trong DB và menu ba vương miện sau đăng nhập. Lượt này chưa tái hiện toàn bộ quá trình clear Tomb. Route 25 chạy trận hoang dã và bắt Cottail. Route 26 chạy trận và quest `2025` mở Temple.
+- Temple 17 đạt `PRODUCTION_WAYDROID_VERIFIED`. QA chơi hai floor qua APK, thắng hai Trainer, nhặt hai vàng và hai rương, dùng kỹ năng dọn bụi và qua hội thoại Fenix. `3082/2995` thành công. Sau cold relogin, DB và UI giữ mask `15`, biên nhận EXP `96`, vàng `10` và item `10003`, `36` mỗi loại một. Quest `20027` đã nhận. Route 27 (node 59), 28 (node 62), 29 (node 69) và các quest `2026–2028` đã mở Last Ditch 18, gate `47-0`.
+- [Công cụ snapshot](../../tools/adventure_playtest.py) kiểm tra database read-only, graph successor, hash APK và mã ACK đã lọc theo nhân vật. Dùng `MONSTER2_PLAYTEST_DSN` với `--char-id ID --after ADVENTURE_ID --device ADB_SERIAL --log PRIVATE_LOG`. Mặc định profile `test`, chọn `--profile local` để quan sát production. Thao tác APK theo màn hình bằng ADB. [Progress JSON](ADVENTURE_AUTOPLAY_PROGRESS.json)
+- Audit catalog xác nhận `290` Adventure, `275` có bố cục khai báo, `267` chưa thấy lỗi tham chiếu cấu trúc và `145` còn họ event chưa nghiệm thu. Tổng 50 bài qua gồm 21 Adventure, 4 map identity, 5 registry và 20 gameplay quest. Bằng chứng đã lọc và ảnh QA giữ ngoài Git tại `~/.local/state/monster2/adventure-20261204/`.
+- Quota App Server 67% khi khôi phục thiết bị, 15% khi mở Last Ditch. Một Adventure mới đạt nghiệm thu đầy đủ. Lô năm map còn dở. Bắt đầu lượt sau tại Last Ditch Normal 18, quest `20028`, rồi tiếp Route 30 để mở Horror Base. Tài liệu và tool QA là thay đổi duy nhất, production tiếp tục chạy source đã xác minh.
+
 ## 2026-12-03 · HANDOFF_ONLY trước đồng bộ Git
 
 - App Server báo 4% quota 5 giờ. `20018/20019` chưa kích hoạt, Waydroid chưa nghiệm thu. Chỉ rà soát Git và tài liệu, để nguyên 162 lượt xóa artifact cục bộ ngoài commit.

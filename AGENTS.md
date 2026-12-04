@@ -38,6 +38,12 @@ Kiểm tra quota ở ranh giới milestone bằng nguồn có thẩm quyền, ch
 
 ## Latest Development Handoff
 
+### Adventure QA · 2026-12-04
+
+- Khôi phục Waydroid và ADB. APK chính khớp SHA256 trong manifest. Launcher `test` đăng nhập được với alias Android QA trên `monster2_test_db`. Launcher chính dùng `monster2_db`, role `monster2`, revision runtime `9861aed`, HTTP/TCP PID `31943/31944`.
+- APK chính chạy Route 25–26 bằng tài khoản QA, bắt Cottail và mở Temple 17 qua quest `2025`. Temple đạt `PRODUCTION_WAYDROID_VERIFIED` với ba vương miện, phần thưởng và quest `20027` giữ sau cold relogin. Qua Route 27–29, quest `2028` đã mở Last Ditch 18. [Checkpoint](docs/reconstruction/EXECUTION_CHECKPOINT.md)
+- Quota App Server còn 15% ở mốc mở Last Ditch. Việc tiếp theo là vào Last Ditch bằng tài khoản QA hiện có và chơi quest `20028`. Thu snapshot chỉ đọc bằng [adventure_playtest.py](tools/adventure_playtest.py) và ghi vào [tiến độ từng map](docs/reconstruction/ADVENTURE_AUTOPLAY_PROGRESS.json).
+
 ### HANDOFF_ONLY · 2026-12-03 22:39 ICT
 
 - Quota 5 giờ từ App Server còn 4%. `20018/20019` chưa kích hoạt và chưa nghiệm thu Waydroid. Bản kiểm kê ở `2bd1c6e`. Chỉ bàn giao Git và tài liệu. 162 lượt xóa artifact cục bộ nằm ngoài commit.

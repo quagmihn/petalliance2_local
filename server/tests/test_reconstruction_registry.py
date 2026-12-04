@@ -11,6 +11,25 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class ReconstructionRegistryTests(unittest.TestCase):
+    def test_adventure_playtest_checks_route_and_keeps_only_the_qa_sessions_acks(self):
+        with patch.object(sys, "path", [str(ROOT), *sys.path]):
+            from tools.adventure_playtest import PROGRESS, packet_evidence, route_options
+
+        adventures = json.loads(PROGRESS.read_text())["adventures"]
+        temple = route_options(adventures, 16, 70, {16: 15}, {})[0]
+        self.assertEqual(temple["id"], 17)
+        self.assertEqual(temple["prerequisite_issues"], ["quest 2025 not committed"])
+        self.assertEqual(route_options(adventures, 16, 70, {16: 15}, {2025: 1})[0]["prerequisite_issues"], [])
+
+        prefix = "2026-12-04 12:00:00,000 INFO tcp "
+        handler = prefix + "handler_complete connection_id=qa id=3082 char_id=7"
+        ack = prefix + "response connection_id=qa request_id=3082 response_id=2995 payload_hex=0100"
+        other = ack.replace("connection_id=qa", "connection_id=other")
+        self.assertEqual(packet_evidence([handler, other, ack], 7), [
+            {"time": "2026-12-04 12:00:00,000", "request": 3082, "ack": 2995, "code": 1},
+        ])
+        self.assertEqual(packet_evidence([handler, ack], 8), [])
+
     def test_registry_covers_every_command_constant(self):
         source = (ROOT / "decoded_lua/assets/src/Net/Proto/ProtoCommand.lua").read_text()
         expected = {int(value): name for name, value in __import__("re").findall(
