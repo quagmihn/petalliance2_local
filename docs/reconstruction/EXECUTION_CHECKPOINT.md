@@ -1,3 +1,9 @@
+## 2026-12-04 · World Map crowns và Exploration
+
+- Tái hiện Temple bằng Lua từ APK và mask `15` có thật trong DB. Ba vương miện là ba bit mục tiêu, một sao World Map là một độ khó clear. [Báo cáo và hợp đồng wire](ADVENTURE_STAR_AND_EXPLORATION_REWARDS.md)
+- Build overlay World Map unsigned, xác nhận ZIP chỉ đổi một module và Lua harness qua. `doctor` xác nhận checkout, `monster2_db`, role `monster2`, APK tham chiếu. Live chưa restart. Không ghi DB, không thay APK đã cài.
+- Exploration dùng tổng độ khó clear và `MapStarAward.dat`. Đã tìm được 30 mốc cấu hình, chưa có handler milestone hoặc dry-run repair. Quota đo 13% đầu lượt, 5% trước bàn giao. Bước đầu phiên sau ký overlay để test Temple trên Waydroid QA.
+
 ## 2026-12-04 · Adventure QA, Temple Normal
 
 - Waydroid và ADB hoạt động lại sau khi khởi động session, mở UI và kết nối bridge. APK chính đang cài có SHA256 `174dbd6b96e5f98ac9951c0105f1898e6837ebc60b45e1417f049eb3e11f7ddd`. Alias QA đăng nhập trên `monster2_test_db`, role `quagmihn`, cổng `18080/15568`. Launcher canonical chạy revision `9861aed` trên `monster2_db`, role `monster2`, cổng `8080/5568`, HTTP/TCP PID `31943/31944`. Các thao tác gameplay production trong lượt này dành cho nhân vật QA đã có.

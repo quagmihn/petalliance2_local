@@ -106,3 +106,6 @@ The audit found seven NPC award cells. Adventure 36 cell 6871 still has an ambig
 [Official world view after relogin](../../artifacts/adventure-autoplay-20261129/official-post-watchtower-world.png)
 
 [Packet IDs, ACK results and persisted progression](../../artifacts/adventure-autoplay-20261129/runtime-evidence.txt)
+## World Map star display follow-up
+
+The [crowns and Exploration report](ADVENTURE_STAR_AND_EXPLORATION_REWARDS.md) documents the shared World Map display mismatch and overlay test. Existing Adventure acceptance statuses are independent of acceptance of this new overlay.

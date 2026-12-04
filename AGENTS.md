@@ -38,6 +38,11 @@ Kiểm tra quota ở ranh giới milestone bằng nguồn có thẩm quyền, ch
 
 ## Latest Development Handoff
 
+### Adventure crowns · 2026-12-04
+
+- Temple QA lưu mask `15`. Lua gốc đếm 3 vương miện và 1 sao World Map vì hai màn hình lần lượt dùng bit mục tiêu và bit clear từng độ khó. Overlay mới đổi biểu tượng node sang tối đa ba vương miện theo độ khó tốt nhất. APK unsigned và Lua regression đã qua. Chưa cài Waydroid, triển khai hoặc sửa bản ghi.
+- Quota App Server 13% đầu lượt và 5% tại mốc bàn giao. Phiên sau ký overlay và nghiệm thu Temple trên Waydroid QA trước khi mở rộng mô hình tổng Exploration và claim `378/377`. [Báo cáo](docs/reconstruction/ADVENTURE_STAR_AND_EXPLORATION_REWARDS.md)
+
 ### Adventure QA · 2026-12-04
 
 - Khôi phục Waydroid và ADB. APK chính khớp SHA256 trong manifest. Launcher `test` đăng nhập được với alias Android QA trên `monster2_test_db`. Launcher chính dùng `monster2_db`, role `monster2`, revision runtime `9861aed`, HTTP/TCP PID `31943/31944`.

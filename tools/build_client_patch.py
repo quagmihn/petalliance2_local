@@ -35,9 +35,42 @@ PATCHES = {
 GACHA_VIEW = Path("assets/src/GameMgr/Item/GachaViewMgr.lua")
 SERVER_IP = Path("assets/src/Net/ServerIPMrg.lua")
 ADVENTURE_MAP = Path("assets/src/GameMgr/Map/SearchingMapMgr.lua")
+WORLD_MAP = Path("assets/src/GameMgr/Map/WorldMapMgr.lua")
 PET_EDUCATION = Path("assets/src/GameMgr/Pet/PetEducationMgr.lua")
 PET_EVOLUTION_ELIGIBILITY = Path("assets/src/GameMgr/Pet/PetEducationMgrC.lua")
 MONTH_CARD_VIEW = Path("assets/src/GameMgr/Item/PurchaseViewMgr.lua")
+
+
+def patch_world_map_crowns(source: str) -> str:
+    anchor = "local starBoardResTable = {}"
+    counter = """local function worldMapCrownCount(id, difficultyCount)
+    local crowns = 0
+    for index = 0, difficultyCount - 1 do
+        crowns = math.max(crowns, AdvStarMgr.getStarNumByID(id + index * 10000))
+    end
+    return crowns
+end"""
+    original_loop = """        for i=1, starNum do
+            CSResourceMgr.getNodeByName(sboard.res, "s"..i, sboard.tag):setVisible(true)
+        end"""
+    draw_loop = """        local crownCount = worldMapCrownCount(var.info, starMax)
+        for i=1, AdvStarMgr.STAR_MAX do
+            CSResourceMgr.getNodeByName(sboard.res, "s"..i, sboard.tag):setVisible(i <= crownCount)
+        end"""
+    boards = {
+        "addSBoard(sbtn, starMax, var.id)": "addSBoard(sbtn, AdvStarMgr.STAR_MAX, var.id)",
+        "CSResourceMgr.getCsbObj(starBoardResTable[starMax], var.id)":
+            "CSResourceMgr.getCsbObj(starBoardResTable[AdvStarMgr.STAR_MAX], var.id)",
+    }
+    if source.count(anchor) != 1 or source.count(original_loop) != 2 or any(
+        source.count(board) != 1 for board in boards
+    ):
+        raise ValueError("expected one World Map starboard constructor and refresh loop")
+    source = source.replace(anchor, f"{anchor}\n\n{counter}")
+    source = source.replace(original_loop, draw_loop)
+    for old, new in boards.items():
+        source = source.replace(old, new)
+    return source
 
 
 def patch_gacha_rules(source: str) -> str:

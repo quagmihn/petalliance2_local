@@ -262,3 +262,7 @@ The current local character can continue to open gameplay menus. His invisible q
 - Adventure QA resumed on 2026-12-04. Normal 6–13 retain official acceptance. Observatory 14 is partial and Oasis 15 is pending. Tomb 16's three crowns are visible after login. Temple 17 passed official Waydroid acceptance including rewards, cold relogin and the Last Ditch unlock. Resume at Last Ditch 18, quest 20028. The batch records 23 structural blockers and 145 maps with unverified event families. NPC award ID 1003 in Adventure 36 needs disambiguation. [Checkpoint](EXECUTION_CHECKPOINT.md)
 - Capture requires authored encounter data with a positive attempt count. The Route 15 World capture is verified in the official APK, including inventory and ownership. Adventure capture uses an isolated fixture pending compatible authored encounter data.
 - The existing seven-day expiry test disagrees with the unrelated schedule change in `3143cea`. Preserve that work while reconciling its acceptance separately.
+## 2026-12-04 · Adventure stars and Exploration
+
+- Verify the unsigned World Map crown overlay on a signed QA APK. Use Temple 17 with saved mask `15`, plus maps with one and two crowns.
+- Align the Exploration total with the selected local rule and implement `378/377` with an atomic reward grant and persistent `msa_<ID>` claim state. Audit historical objective receipts before any correction. [Evidence](ADVENTURE_STAR_AND_EXPLORATION_REWARDS.md)
