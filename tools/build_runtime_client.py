@@ -4,10 +4,10 @@ import zipfile
 import struct
 import base64
 from pathlib import Path
-from build_client_patch import (ADVENTURE_MAP, GACHA_VIEW, MONTH_CARD_VIEW, PET_EDUCATION, WORLD_MAP,
+from build_client_patch import (ADVENTURE_MAP, GACHA_VIEW, MONTH_CARD_VIEW, PET_EDUCATION, WORLD_MAP, WORLD_MAP_AWARDS,
                                 PET_EVOLUTION_ELIGIBILITY, patch_adventure_goals, patch_capture_month_card,
                                 patch_gacha_rules, patch_pet_education, patch_pet_evolution_eligibility,
-                                patch_world_map_crowns)
+                                patch_world_map_crowns, patch_world_map_exploration)
 from decode_lua import decrypt, encrypt
 
 
@@ -71,6 +71,8 @@ def main():
                       help="overlay sweep, obstacle, capture recovery and skill text Lua")
     mode.add_argument("--adventure-crown-overlay", action="store_true",
                       help="render objective crowns on official World Map Adventure nodes")
+    mode.add_argument("--adventure-exploration-overlay", action="store_true",
+                      help="render crowns and read authoritative Exploration totals on World Map")
     mode.add_argument("--gameplay-recovery-overlay", action="store_true",
                       help="overlay Super Evolution, Adventure re-entry, capture and Pet draw fixes")
     args = p.parse_args()
@@ -127,9 +129,13 @@ def main():
             "GameMgr/Item/ItemInfoViewMgr.lua",
             "GameMgr/Item/MultiItemBoxView.lua",
         )}
-    if args.adventure_crown_overlay:
-        overlay = {str(WORLD_MAP)}
-    if args.pet_economy_overlay or args.freedom_overlay or args.adventure_economy_overlay or args.adventure_crown_overlay:
+    transforms = {}
+    if args.adventure_crown_overlay or args.adventure_exploration_overlay:
+        transforms[str(WORLD_MAP)] = patch_world_map_crowns
+        if args.adventure_exploration_overlay:
+            transforms[str(WORLD_MAP_AWARDS)] = patch_world_map_exploration
+        overlay = transforms.keys()
+    if args.pet_economy_overlay or args.freedom_overlay or args.adventure_economy_overlay or transforms:
         with zipfile.ZipFile(args.input) as source, zipfile.ZipFile(args.output, "w") as output:
             if not overlay <= set(source.namelist()):
                 raise ValueError("the input APK is missing one or more Lua modules in the selected overlay")
@@ -138,9 +144,9 @@ def main():
                     continue
                 data = source.read(info)
                 if info.filename in overlay:
-                    if args.adventure_crown_overlay:
+                    if info.filename in transforms:
                         plain = decrypt(data.removeprefix(b"XXTEA"), b"kyopkm").decode("utf-8")
-                        plain = patch_world_map_crowns(plain.replace("\r\n", "\n")).encode()
+                        plain = transforms[info.filename](plain.replace("\r\n", "\n")).encode()
                     else:
                         plain = (Path("decoded_lua") / info.filename).read_bytes()
                     data = b"XXTEA" + encrypt(plain, b"kyopkm")

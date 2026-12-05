@@ -1,6 +1,6 @@
 {
   "package": "com.petalliance2.sea",
   "version_code": 7,
-  "artifact": "dist/monster2-super-evolution-local.apk",
-  "sha256": "174dbd6b96e5f98ac9951c0105f1898e6837ebc60b45e1417f049eb3e11f7ddd"
+  "artifact": "dist/monster2-exploration-local.apk",
+  "sha256": "35475aff376475240daffd175fdc09496cb6e32bf950f7a26d221ba0e9f9a707"
 }

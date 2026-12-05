@@ -36,6 +36,7 @@ GACHA_VIEW = Path("assets/src/GameMgr/Item/GachaViewMgr.lua")
 SERVER_IP = Path("assets/src/Net/ServerIPMrg.lua")
 ADVENTURE_MAP = Path("assets/src/GameMgr/Map/SearchingMapMgr.lua")
 WORLD_MAP = Path("assets/src/GameMgr/Map/WorldMapMgr.lua")
+WORLD_MAP_AWARDS = Path("assets/src/GameMgr/Map/WorldMapAwardsMgr.lua")
 PET_EDUCATION = Path("assets/src/GameMgr/Pet/PetEducationMgr.lua")
 PET_EVOLUTION_ELIGIBILITY = Path("assets/src/GameMgr/Pet/PetEducationMgrC.lua")
 MONTH_CARD_VIEW = Path("assets/src/GameMgr/Item/PurchaseViewMgr.lua")
@@ -70,6 +71,42 @@ end"""
     source = source.replace(original_loop, draw_loop)
     for old, new in boards.items():
         source = source.replace(old, new)
+    return source
+
+
+def patch_world_map_exploration(source: str) -> str:
+    replacements = (
+        ('    if #reqVec>0 then\n        NetInterface.send("GC_GetCharacterValues_Ack"',
+         '''    if #reqVec>0 then
+        local worldID = WorldMapMgr.curMapID
+        local requested = {"exploration_stars_"..worldID}
+        for _, key in ipairs(reqVec) do
+            table.insert(requested, key)
+        end
+        NetInterface.send("GC_GetCharacterValues_Ack"'''),
+        ("LoginSend.sendCG_GetCharacterValues_Req(reqVec)", "LoginSend.sendCG_GetCharacterValues_Req(requested)"),
+        ("            local tmpInfo = {}", """            if WorldMapMgr.curMapID ~= worldID then return end
+            WorldMapAwardsMgr.refresh()
+            local tmpInfo = {}"""),
+        ("local curNum, totalNum = TeamInfo.getLockInfo(WorldMapMgr.curMapID)",
+         'local curNum = tonumber(CharInfo.get()["exploration_stars_"..WorldMapMgr.curMapID]) or 0'),
+        ("            percent = (var-1)*50", """            local claimed = tonumber(CharInfo.get()[WorldMapAwardsMgr.MAPINFO_STR..info.id]) == 1
+            CSResourceMgr.setButtonEnabledByNode(button, not claimed)
+            if claimed then
+                transition.stopTarget(button)
+                button:setRotation(0)
+                button:setOpacity(128)
+                starNode:setOpacity(128)
+            end
+            percent = (var-1)*50"""),
+        ("                    if vec.val then", "                    if tonumber(vec.val) == 1 then"),
+        ("            boxVec[info.id][3] = false", """            boxVec[info.id][3] = false
+            CSResourceMgr.setButtonEnabledByNode(button, true)"""),
+    )
+    for old, new in replacements:
+        if source.count(old) != 1:
+            raise ValueError(f"expected one World Map Exploration anchor: {old!r}")
+        source = source.replace(old, new, 1)
     return source
 
 

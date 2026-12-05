@@ -72,6 +72,7 @@ async def create_character(session, payload: bytes):
 
 
 async def get_character_values(session, payload: bytes):
+    from adventure_exploration import TOTAL_KEY_PREFIX
     from progress import local_day
     from stamina import QUOTE_KEYS, purchases_today
     from vip_config import unlimited_shop
@@ -83,6 +84,10 @@ async def get_character_values(session, payload: bytes):
         raise ValueError("character values requested before character selection")
     raw_values = await session.db.character_values(session.char_id, keys)
     values = validate_character_values(keys, raw_values)
+    if any(key.startswith(TOTAL_KEY_PREFIX) for key in keys):
+        totals = await session.db.exploration_totals(session.char_id)
+        values.update({key: total for world, total in totals.items()
+                       if (key := f"{TOTAL_KEY_PREFIX}{world}") in keys})
     if {key.lower() for key in keys} == QUOTE_KEYS:
         now = int(time.time())
         lower_values = {k.lower(): v for k, v in values.items()}

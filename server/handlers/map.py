@@ -91,6 +91,32 @@ async def get_finished_adventures(session, payload: bytes):
     return [(3081, Writer().u16(0).u32(count).bytes()), *notifications]
 
 
+async def claim_exploration_milestone(session, payload: bytes):
+    from adventure_exploration import claim_key
+    from handlers.inventory import award_strings, reward_packets
+
+    reader = Reader(payload)
+    milestone_id = reader.u32()
+    reader.finish()
+    result = await session.db.claim_exploration_milestone(session.char_id, milestone_id) if session.char_id else None
+    if result is None:
+        return 377, Writer().u16(1).bytes()
+    state, rewards = result
+    marker = Writer().string(json.dumps({claim_key(milestone_id): 1})).bytes()
+    return [*reward_packets(state), (473, marker), (377, Writer().u16(0).vector_strings(award_strings(rewards)).bytes())]
+
+
+async def get_exploration_claims(session, payload: bytes):
+    Reader(payload).finish()
+    if session.char_id is None:
+        return 381, Writer().u16(1).bytes()
+    claims = await session.db.claimed_exploration_milestones(session.char_id)
+    writer = Writer().u16(0).u8(len(claims))
+    for milestone_id in claims:
+        writer.u32(milestone_id)
+    return 381, writer.bytes()
+
+
 async def create_adventure(session, payload: bytes):
     r = Reader(payload)
     adventure_id = r.u32()

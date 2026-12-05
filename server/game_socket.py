@@ -8,6 +8,7 @@ import os
 import time
 import uuid
 
+from adventure_exploration import TOTAL_KEY_PREFIX
 from db.database import Database
 from handlers import treasure
 from handlers import arena, pet_development, pet_evolution, progression
@@ -40,6 +41,8 @@ CMD = {
     "update_army": 1755, "update_army_ack": 1756,
     "get_army": 1760, "get_army_ack": 1774,
     "get_finished_adventures": 3078, "get_finished_adventures_ack": 3081,
+    "claim_exploration_milestone": 378, "claim_exploration_milestone_ack": 377,
+    "get_exploration_claims": 383, "get_exploration_claims_ack": 381,
     "get_character_values": 770, "get_character_values_ack": 747,
     "get_server_time": 1214, "get_server_time_ack": 1216,
     "get_explore": 1074, "get_explore_ack": 1109,
@@ -135,6 +138,7 @@ EXPECTED_ACKS = {
     **{request: (2041, 3141, ack) for request, ack in pet_development.RELATION_ACKS.items()},
     1038: (112, 473, 1032), 1282: (133, 3141, 1369), 1302: (112, 133, 3141, 1371),
     2996: (3080,), 3078: (3081, 1749),
+    378: (112, 133, 262, 473, 3141, 377), 383: (381,),
     2998: (112, 133, 262, 3141, 473, 3079),
     1738: (112, 133, 262, 3141, 473, 1749, 1741),
     722: (746,),
@@ -272,6 +276,8 @@ async def dispatch(session: Session, msg_id: int, payload: bytes) -> tuple[int, 
     if msg_id == CMD["pet_skill_level"]: return await economy.pet_skill_action(session, payload, 1371)
     if msg_id == CMD["pet_equip_strengthen"]: return await economy.pet_equip_strengthen(session, payload)
     if msg_id == CMD["get_finished_adventures"]: return await map_handler.get_finished_adventures(session, payload)
+    if msg_id == CMD["claim_exploration_milestone"]: return await map_handler.claim_exploration_milestone(session, payload)
+    if msg_id == CMD["get_exploration_claims"]: return await map_handler.get_exploration_claims(session, payload)
     if msg_id == CMD["create_adventure"]: return await map_handler.create_adventure(session, payload)
     if msg_id == CMD["get_adventure_award"]: return await map_handler.get_adventure_award(session, payload)
     if msg_id == CMD["get_server_time"]: return await player.get_server_time(session, payload)
@@ -353,6 +359,8 @@ async def handle_client(reader: asyncio.StreamReader, writer: asyncio.StreamWrit
             if (msg_id == CMD["finish_adventure"] and session.char_id is not None
                     and body != b"\0\0" and answers[0][1].startswith(b"\0\0")):
                 progress = await db.committed_character_progress(session.char_id)
+                totals = await db.exploration_totals(session.char_id)
+                progress.update({f"{TOTAL_KEY_PREFIX}{world}": total for world, total in totals.items()})
                 answers.append((473, Writer().string(json.dumps(progress)).bytes()))
                 answers.extend(await map_handler.adventure_clear_notifications(session))
             if msg_id in (15, 400, 516, 1038, 1242, 1392, 1738, 2996, 3082) and session.daily_entries is not None:

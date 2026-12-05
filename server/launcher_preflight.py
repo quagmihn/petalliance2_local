@@ -128,6 +128,10 @@ def main():
             report("local_arena_catalog", {"opponents": len(opponents()),
                    "sha256": digest(ROOT / "server/config/local-arena.json"), "mode": "lobby"})
         report_reward_catalogs()
+        from adventure_exploration import milestones, stages_by_world
+
+        report("exploration_catalog", {"milestones": len(milestones()), "worlds": len(stages_by_world()),
+                                       "sha256": digest(CONFIG / "MapStarAward.dat")})
         report("pet_progression", inspect_catalog(args.pet_level))
         from recharge_events import campaigns
         report("recharge_campaigns", {str(key): {"mode": row[0], "tiers": len(row[3])}

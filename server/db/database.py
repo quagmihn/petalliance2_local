@@ -117,6 +117,49 @@ class Database:
         )
         return dict(row)
 
+    async def exploration_totals(self, char_id: int, *, conn=None):
+        from adventure_exploration import world_totals
+
+        db = conn if conn is not None else self.pool
+        masks = dict(await db.fetch(
+            "SELECT adventure_id,star_mask FROM character_adventure_clears WHERE char_id=$1", char_id))
+        return world_totals(masks)
+
+    async def claimed_exploration_milestones(self, char_id: int):
+        from adventure_exploration import claim_key, is_claimed, milestones
+
+        stored = await self.pool.fetchval("SELECT game_values FROM characters WHERE char_id=$1", char_id)
+        values = json.loads(stored) if stored else {}
+        return [milestone_id for milestone_id in sorted(milestones()) if is_claimed(values.get(claim_key(milestone_id)))]
+
+    async def claim_exploration_milestone(self, char_id: int, milestone_id: int):
+        from adventure_exploration import claim_key, is_claimed, milestone_rewards, milestones
+        from reward_service import receive_rewards
+
+        milestone = milestones().get(milestone_id)
+        if milestone is None:
+            return None
+        key = claim_key(milestone_id)
+        async with self.pool.acquire() as conn, conn.transaction():
+            stored = await conn.fetchval(
+                "SELECT game_values FROM characters WHERE char_id=$1 FOR UPDATE", char_id)
+            if stored is None:
+                return None
+            values = json.loads(stored)
+            if is_claimed(values.get(key)):
+                return None
+            totals = await self.exploration_totals(char_id, conn=conn)
+            if totals.get(milestone["bMapID"], 0) < milestone["needStar"]:
+                return None
+            rewards = milestone_rewards(milestone_id)
+            state = await receive_rewards(conn, char_id, values, rewards, self._grant_character_exp)
+            if state is not None:
+                await conn.execute(
+                    "UPDATE characters SET game_values=game_values || jsonb_build_object($2::text, 1) WHERE char_id=$1",
+                    char_id, key)
+                return state, rewards
+            return None
+
     async def redeem_fashion_item(self, char_id: int, item_id: int, fashion_id: int):
         from fashion_config import fashion_bag_slot, initial_fashion_state
 
@@ -1705,6 +1748,7 @@ class Database:
                 "inventory": [dict(r) for r in items], "quests": [dict(r) for r in quests]}
 
     async def character_values(self, char_id: int, keys: list[str]) -> dict[str, Any]:
+        from adventure_exploration import is_claimed
         from character_values import validate_character_values, vip_info_id
         from handlers.progression import PROGRESS_FIELDS, achievement_progress
         from local_play import enabled, freedom, silver_override
@@ -1762,6 +1806,8 @@ class Database:
             elif normalized == "goldcoin":
                 raw_values[key] = (silver if silver is not None
                                    else int(currencies.get("goldCoin", currencies.get("goldcoin", 0))))
+            elif normalized.startswith("msa_"):
+                raw_values[key] = int(is_claimed(stored.get(normalized)))
             elif key in stored:
                 raw_values[key] = stored[key]
             elif normalized in stored:
@@ -2193,12 +2239,13 @@ class Database:
                     encoded = []
                 else:
                     from adventure_config import verified_adventure_goals
+                    from adventure_exploration import crown_flags_to_star_mask
 
                     claimed = await self.claimed_adventure_cells(char_id, adventure_id, conn=conn,
                                                                 active_run=True)
                     won = await self.completed_adventure_battle_cells(char_id, adventure_id, conn=conn)
                     goals = verified_adventure_goals(adventure_id, claimed, won)
-                    star |= sum(1 << i for i, (count, amount) in enumerate(goals) if 0 < amount <= count)
+                    star |= crown_flags_to_star_mask(0 < amount <= count for count, amount in goals)
                     if rewards:
                         values = await conn.fetchval(
                             "SELECT game_values FROM characters WHERE char_id=$1 FOR UPDATE", char_id)

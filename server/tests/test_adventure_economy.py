@@ -130,6 +130,7 @@ class AdventureEconomyContracts(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await self.send(1738, single), [(1741, b"\x01\x00")])
         await self.db.pool.execute(
             "INSERT INTO character_adventure_clears VALUES($1,2,15)", self.char_id)
+        exploration_before = await self.db.exploration_totals(self.char_id)
         starting_exp = await self.db.pool.fetchval("SELECT exp FROM characters WHERE char_id=$1", self.char_id)
         for request, draws in ((single, 1), (ten, 10)):
             result = await self.send(1738, request)
@@ -143,6 +144,7 @@ class AdventureEconomyContracts(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.stack(10002), await self.stack(38)), (11, 11))
         state, = await self.db.adventure_clears(self.char_id, include_sweeps=True)
         self.assertEqual((state["star"], state["qcTimes"]), (15, 11))
+        self.assertEqual(await self.db.exploration_totals(self.char_id), exploration_before)
 
     async def test_obstacle_requires_skill_or_claimed_flute_and_survives_reconnect(self):
         request = Writer().u32(4).bytes()
