@@ -38,6 +38,12 @@ Kiểm tra quota ở ranh giới milestone bằng nguồn có thẩm quyền, ch
 
 ## Latest Development Handoff
 
+### Adventure stars và Exploration · 2026-12-05
+
+- `f341cbc` chạy qua launcher chính tại canonical root, `monster2_db` role `monster2`, HTTP/TCP PID `45757/45758`. APK cài khớp manifest `35475aff376475240daffd175fdc09496cb6e32bf950f7a26d221ba0e9f9a707`. Giữ APK cũ, backup và ảnh ở thư mục state riêng. Backup restore thử thành công. Không có migration hoặc sửa lịch sử.
+- Production Waydroid xác minh Temple ba sao và ba vương miện, replay Observatory từ mask `9 → 15`. World 2 tăng `16 → 18`, nhận mốc `9/18`, Bag và ví khớp DB. Sweep lặp và cold relogin giữ tổng 18 và trạng thái đã nhận. QA test xác minh cả `9/18/27` và ca một/hai/ba sao. 180 Python test và hai Lua harness qua. [Báo cáo](docs/reconstruction/ADVENTURE_STAR_AND_EXPLORATION_REWARDS.md)
+- Mốc kế tiếp khi được giao là Last Ditch 18. Dùng QA, tiếp quest `20028` và ghi riêng bằng chứng mở Horror Base theo dữ liệu World 2. [Checkpoint](docs/reconstruction/EXECUTION_CHECKPOINT.md)
+
 ### Adventure crowns · 2026-12-04
 
 - Temple QA lưu mask `15`. Lua gốc đếm 3 vương miện và 1 sao World Map vì hai màn hình lần lượt dùng bit mục tiêu và bit clear từng độ khó. Overlay mới đổi biểu tượng node sang tối đa ba vương miện theo độ khó tốt nhất. APK unsigned và Lua regression đã qua. Chưa cài Waydroid, triển khai hoặc sửa bản ghi.

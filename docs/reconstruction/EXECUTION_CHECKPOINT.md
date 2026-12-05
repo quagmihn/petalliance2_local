@@ -1,3 +1,10 @@
+## 2026-12-05 · Exploration production
+
+- `f341cbc` là revision chạy thật qua `server/run_all.sh`, HTTP/TCP PID `45757/45758`, database `monster2_db`, role `monster2`. `doctor` qua và APK đã cài khớp hash `35475aff376475240daffd175fdc09496cb6e32bf950f7a26d221ba0e9f9a707`. Backup cũ đã restore thử thành công. Launcher QA qua `monster2_test_db` và đã dừng.
+- Waydroid production xác minh Temple ba sao. Replay Observatory có bốn vàng, hai Trainer và bụi đã dọn, mask `9 → 15`. World 2 theo số clear cũ là 6. Theo số vương miện mới là 16 trước replay và 18 sau replay. Claim mốc 9/18 cấp đúng vật phẩm và 15 kim cương. Cold relogin giữ hai claim, Bag và sao. Hai sweep không tăng tổng. QA trên test DB đã claim cả mốc 27.
+- Có 27 mốc thực tế trong 9 world. 180 Python test và hai Lua harness qua. Dry-run trên production kiểm tra 27 clear, không có đề xuất sửa mask. Tất cả thay đổi production trong phiên chơi chỉ do gameplay của tài khoản QA đã có.
+- [Báo cáo ảnh, packet và cách tính](ADVENTURE_STAR_AND_EXPLORATION_REWARDS.md). Lô map chưa mở rộng. Điểm tiếp tục là Last Ditch 18 và quest `20028` khi chuyển sang milestone Adventure kế tiếp.
+
 ## 2026-12-04 · World Map crowns và Exploration
 
 - Tái hiện Temple bằng Lua từ APK và mask `15` có thật trong DB. Ba vương miện là ba bit mục tiêu, một sao World Map là một độ khó clear. [Báo cáo và hợp đồng wire](ADVENTURE_STAR_AND_EXPLORATION_REWARDS.md)

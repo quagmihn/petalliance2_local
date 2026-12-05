@@ -264,5 +264,5 @@ The current local character can continue to open gameplay menus. His invisible q
 - The existing seven-day expiry test disagrees with the unrelated schedule change in `3143cea`. Preserve that work while reconciling its acceptance separately.
 ## 2026-12-04 · Adventure stars and Exploration
 
-- Verify the unsigned World Map crown overlay on a signed QA APK. Use Temple 17 with saved mask `15`, plus maps with one and two crowns.
-- Align the Exploration total with the selected local rule and implement `378/377` with an atomic reward grant and persistent `msa_<ID>` claim state. Audit historical objective receipts before any correction. [Evidence](ADVENTURE_STAR_AND_EXPLORATION_REWARDS.md)
+- Completed on 2026-12-05. Signed Waydroid tested Temple and replayed Observatory from one to three crowns on production. World 2 rose from 16 to 18 and the two eligible claims persisted after cold relogin. QA tested all three World 2 thresholds. Tests covered 27 real milestone records. Historical reconciliation proposed zero changes. [Evidence](ADVENTURE_STAR_AND_EXPLORATION_REWARDS.md)
+- The production QA character has 18 stars in World 2. The 27-star reward stays unavailable until legitimately earned. Resume Last Ditch 18 only in the next map milestone.
