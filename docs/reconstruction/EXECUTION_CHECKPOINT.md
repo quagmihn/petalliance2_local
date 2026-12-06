@@ -1,3 +1,10 @@
+## 2026-12-06 · Lô Normal 24–28
+
+- Launcher chính đã restart tại canonical root, revision `f65f1818ed9330536d7e9a61819f57c63480caaf`. HTTP/TCP `90479/90480` lắng nghe `192.168.240.1:8080/5568` với `monster2_db` role `monster2`. APK Waydroid khớp hash trong AGENTS. Bash syntax và `doctor` qua, không cần chỉnh launcher, migration hay thay APK.
+- QA clear năm màn Normal qua APK. Ba vương miện mỗi màn, quest `20033–20037` đã nộp. World 3 đạt 24 sao. Sau cold relogin Dark Eye mở, kết quả và Bag giữ trên PostgreSQL. Route 45 bắt Gheist sau một lần trượt và hai Para Ball đã tiêu. Banner Failed của Home được phân biệt với thông báo vị trí route thành công.
+- Cả 182 test chạy trên `monster2_test_db` qua sau lô. Ảnh, snapshot và packet log riêng tư ở `~/.local/state/monster2/adventure-batch-20261206/`. 162 lượt xóa artifact có sẵn vẫn ngoài commit. [Bảng nghiệm thu](ADVENTURE_BATCH_COVERAGE.md)
+- Lô kế tiếp bắt đầu Dark Eye 29 Normal, unlock quest `2045`, clear quest `20038`. Đồ thị nối 29 → 30 → 31 → 32 → 33. [Tiến độ](ADVENTURE_AUTOPLAY_PROGRESS.json)
+
 ## 2026-12-06 · Adventure 18–23
 
 - Production restarted through `server/run_all.sh` on `ad7b92860dd2b94362ce7806402d6bcb887f2d5a`, `monster2_db` / `monster2`, HTTP/TCP PID `19611/19612`. Installed APK `35475aff376475240daffd175fdc09496cb6e32bf950f7a26d221ba0e9f9a707`. No migration. Gameplay writes came from the controlled QA character.

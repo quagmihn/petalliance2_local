@@ -38,6 +38,12 @@ Kiểm tra quota ở ranh giới milestone bằng nguồn có thẩm quyền, ch
 
 ## Latest Development Handoff
 
+### Lô Adventure Normal 24–28 · 2026-12-06
+
+- Waydroid production đã xác minh The Tower 24, Wastland 25, Cold Forest 26, Battlefield 27 và Congress 28. Cả năm có mask 15, thưởng đúng cấu hình, quest đã nộp và giữ tiến trình sau restart/cold relogin. Tổng bản ghi `PRODUCTION_WAYDROID_VERIFIED` trong đồ thị là 19. World 3 tăng 9 → 24 sao.
+- Launcher chính nạp mã `f65f181` trên `monster2_db` role `monster2`, HTTP/TCP PID `90479/90480`. APK Waydroid SHA256 `35475aff376475240daffd175fdc09496cb6e32bf950f7a26d221ba0e9f9a707`. 182 test qua. Bản cập nhật gồm checkpoint và báo cáo nghiệm thu. Giữ 162 lượt xóa artifact ngoài commit.
+- Dark Eye 29 Normal đã mở qua quest `2045`. Lô kế tiếp theo đồ thị là 29–33 Normal. [Checkpoint](docs/reconstruction/EXECUTION_CHECKPOINT.md)
+
 ### Adventure 18–23 · 2026-12-06
 
 - Official launcher chạy commit `ad7b928`, HTTP/TCP PID `19611/19612`, `monster2_db` role `monster2`. APK Waydroid SHA256 `35475aff376475240daffd175fdc09496cb6e32bf950f7a26d221ba0e9f9a707`.

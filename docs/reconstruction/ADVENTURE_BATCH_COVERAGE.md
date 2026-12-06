@@ -1,5 +1,17 @@
 # Adventure batch validation
 
+## Nghiệm thu production · 2026-12-06 · Normal 24–28
+
+| Adventure | Tương tác đã chơi | Thưởng clear |
+| --- | --- | --- |
+| 24 The Tower | Sáo `2998/3079`, dọn chướng ngại `722/746`, hai Trainer, ba tầng | 114 EXP, 10 bạc, vật phẩm 10003 và 42 |
+| 25 Wastland | Hai Trainer, vàng, rương và portal | 116 EXP, 10 bạc, vật phẩm 10003 và 43 |
+| 26 Cold Forest | Hai Trainer, hai lượt vàng, rương và portal | 118 EXP, 10 bạc, vật phẩm 10003 và 154 |
+| 27 Battlefield | Hai Trainer, vàng, rương và cầu thang địa hình | 120 EXP, 10 bạc, vật phẩm 10003 và 38 |
+| 28 Congress | Hai lượt vàng, hai rương, đối thoại Angelino và boss kết màn 368 | 122 EXP, 10 bạc, vật phẩm 10003 và 35 |
+
+Mỗi vật phẩm trong bảng cấp một đơn vị. ACK clear `3082/2995` và snapshot từng lượt khớp các phần thưởng. Cả năm có mask `15`, quest clear `20033–20037` đã nộp. World 3 tăng 9 → 24 sao. Route 45 bắt Gheist sau một lần trượt, tiêu hai Para Ball. Dark Eye mở sau `2045`. Restart launcher và cold relogin giữ kết quả. Nghiệm thu bằng APK `35475aff376475240daffd175fdc09496cb6e32bf950f7a26d221ba0e9f9a707` trên revision runtime `f65f181`. 182 test PostgreSQL đã qua. Ảnh và log thuộc thư mục state cục bộ. Các sửa trước về route, portal, thưởng và sao được tái kiểm trong quá trình chơi. [Tiến độ theo màn](ADVENTURE_AUTOPLAY_PROGRESS.json)
+
 `python tools/audit_adventure_batch.py` walks all 290 available Adventure definitions. It checks authored geometry, reward references, event types and battle groups. There are 275 Adventures with authored geometry, 270 with resolvable configured clear rewards and 267 with no known structural errors within the audited fields. The report records individual blocked references and separate gameplay status. Event families encountered are 0, 1, 2, 3, 4, 5, 6, 7, 8, 20, 21 and 22.
 
 Adventure completion 3082/2995 now resolves the clear award through DropInfo. Previously the code used a flat list from a different reward domain. PostgreSQL/TCP regression exercises a sequence through Adventure IDs 1–3. The official Android sequence below covers Normal Adventures 6–13 with three crowns apiece. Other event families remain open.

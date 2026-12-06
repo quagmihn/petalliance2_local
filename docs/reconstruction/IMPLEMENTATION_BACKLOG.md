@@ -1,6 +1,10 @@
 - 2026-11-29: P6 seven-day server expiry removed / client day clamp patched in decoded_lua (needs rebuild+verify); skill book lang_en keys added; grant script drafted (not applied).
 # Implementation backlog
 
+## Adventure frontier · Lô Normal 24–28
+
+Dark Eye 29 Normal đã khả dụng trên nhân vật QA sau cold relogin. Clear quest `20038`, theo dõi route đến Depot 30 và ghi tiếp từng bản ghi trong JSON. Giữ riêng 23 cấu hình bị chặn theo audit và 145 màn có loại sự kiện chưa nghiệm thu. [Tiến độ](ADVENTURE_AUTOPLAY_PROGRESS.json)
+
 ## Adventure frontier · 2026-12-06
 
 1. Enter The Tower 24 Normal on the existing QA character. Route 37 quest `2036` and the unlock survived cold relogin. Record The Tower quest `20033` and its successor.
