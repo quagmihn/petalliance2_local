@@ -11,6 +11,13 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class ReconstructionRegistryTests(unittest.TestCase):
+    def test_adventure_portals_accept_the_client_tuple_format(self):
+        with patch.object(sys, "path", [str(ROOT / "tools"), *sys.path]):
+            from audit_adventure_batch import portal_destinations
+
+        self.assertEqual(portal_destinations("（1,2,3,0),(2,4,5,0)"), [(1, 2, 3), (2, 4, 5)])
+        self.assertEqual(portal_destinations("99"), [])
+
     def test_adventure_playtest_checks_route_and_keeps_only_the_qa_sessions_acks(self):
         with patch.object(sys, "path", [str(ROOT), *sys.path]):
             from tools.adventure_playtest import PROGRESS, packet_evidence, route_options

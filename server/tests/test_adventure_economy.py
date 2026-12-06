@@ -120,6 +120,31 @@ class AdventureEconomyContracts(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await self.db.pool.fetchrow(
             "SELECT map_id,pos_x,pos_y FROM characters WHERE char_id=$1", self.char_id), state)
 
+    async def test_world_route_notice_accepts_configured_nodes_without_moving_character(self):
+        channel = "zhucheng_2"
+        await self.send(380, Writer().string(channel).string("").bytes())
+        state = await self.db.pool.fetchrow(
+            "SELECT map_id,pos_x,pos_y FROM characters WHERE char_id=$1", self.char_id)
+        route = {"mapid": 2, "startP": 75, "endP": 79, "nickname": "test"}
+        for recipient, scope, data in (
+            ("", channel, {**route, "mapid": 9999}),
+            ("", channel, {**route, "endP": 9999}),
+            ("", channel, {**route, "startP": "75"}),
+            ("", channel, {**route, "textType": "text", "concent": "hello"}),
+            ("7", channel, route),
+            ("", "zhucheng_3", route),
+        ):
+            payload = Writer().string(recipient).string(scope).string(json.dumps(data)).bytes()
+            self.assertEqual(await self.send(45, payload), [(35, b"\x01\x00")])
+        self.assertIsNone(self.session.world_position)
+        payload = Writer().string("").string(channel).string(json.dumps(route)).bytes()
+        self.assertEqual(await self.send(45, payload), [(35, b"\x00\x00")])
+        self.assertEqual(self.session.world_position, (2, 75, 79))
+        self.assertEqual(await self.db.pool.fetchrow(
+            "SELECT map_id,pos_x,pos_y FROM characters WHERE char_id=$1", self.char_id), state)
+        await self.send(380, Writer().string("zhucheng_3").string("").bytes())
+        self.assertIsNone(self.session.world_position)
+
     async def test_sweep_x1_x10_cost_and_retry_with_crowns_retained(self):
         await self.db.pool.execute(
             """UPDATE characters SET level=30,vip_level=20,stamina=150,

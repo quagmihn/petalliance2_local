@@ -3,6 +3,7 @@ import argparse
 from collections import Counter, defaultdict
 import json
 from pathlib import Path
+import re
 import sqlite3
 import sys
 
@@ -18,6 +19,11 @@ from reward_config import RewardConfigError, drop_plan
 EVENT_COVERAGE = {0: "movement", 1: "2998/3079 pickup", 2: "136/210 wild",
                   3: "722/746 obstacle", 4: "3082/2995 exit", 5: "client start",
                   7: "client floor/portal", 8: "136/210 trainer", 21: "4/5 disposable"}
+
+
+def portal_destinations(target):
+    # Match the client tuple parser, including targets wrapped with fullwidth parentheses.
+    return [tuple(map(int, match[:3])) for match in re.findall(r"(\d+),(\d+),(\d+),(\d+)", target)]
 
 
 def world_routes(stages):
@@ -92,6 +98,7 @@ def audit():
     for key, stage in stages.items():
         reasons, deferred = set(), set()
         cells = scene_cells(key)
+        positions = {(cell["floor"], cell["eventX"], cell["eventY"]) for cell in cells}
         counts = Counter()
         pickup_overlays, feature_cells, portal_links, capture_cells = [], [], [], []
         npc_award_cells = []
@@ -174,6 +181,10 @@ def audit():
             if effective_type in (4, 7):
                 floor["exits"].append({"cell": cell["id"], "row": cell["eventX"], "col": cell["eventY"],
                                        "type": effective_type, "event": effective_id, "objective": cell["target"]})
+            if effective_type == 7:
+                destinations = portal_destinations(cell["target"])
+                if not destinations or any(destination not in positions for destination in destinations):
+                    reasons.add(f"cell {cell['id']} has no valid configured portal destination")
             if effective_type == 8 and not resolve_monster_man_group(effective_id):
                 blocked_groups.add(effective_id)
             if effective_type == 2:

@@ -3,9 +3,10 @@ from __future__ import annotations
 import json
 import logging
 import re
+from functools import cache
 
 from character_values import vip_info_id
-from client_config import ROOT
+from client_config import ROOT, text_table
 from fashion_config import stored_fashion_state
 from protocol import ProtocolDecodeError, Reader, Writer
 
@@ -17,13 +18,7 @@ TOWN_MAPS = frozenset(
 )
 
 
-def town_position(content):
-    try:
-        data = json.loads(content)
-    except (ValueError, RecursionError):
-        return None
-    if not isinstance(data, dict):
-        return None
+def town_position(data):
     map_resource, position = data.get("mapres"), data.get("posx")
     if (isinstance(map_resource, str) and map_resource in TOWN_MAPS
             and type(position) in (int, float) and (position == -999 or 0 <= position <= 100_000)
@@ -32,21 +27,49 @@ def town_position(content):
     return None
 
 
+@cache
+def world_route_nodes():
+    return {(int(row[0]), int(row[1])) for row in text_table("map_node.txt")[1:]}
+
+
+def world_position(data):
+    required = {"mapid", "startP", "endP", "nickname"}
+    if not required <= data.keys() <= required | {"level", "playerSkin", "petID", "king"}:
+        return None
+    world, start, end = (data[key] for key in ("mapid", "startP", "endP"))
+    if (all(type(value) is int for value in (world, start, end))
+            and isinstance(data["nickname"], str)
+            and (world, start) in world_route_nodes() and (world, end) in world_route_nodes()):
+        return world, start, end
+    return None
+
+
 async def send_chat(session, payload: bytes):
-    """Reject chat explicitly while completing the client's ACK contract."""
+    """Track local position notifications carried over the client's chat protocol."""
     r = Reader(payload)
     recipient, channel, content = r.string(), r.string(), r.string()
     r.finish()
     if (session.char_id is not None and recipient == "" and channel == session.channel
             and re.fullmatch(r"zhucheng_[0-9]{1,5}", channel)):
-        position = town_position(content)
-        if position is not None:
-            new_position = None if position[1] == -999 else position
-            moved = session.town_position != new_position
-            session.town_position = new_position
-            log.info("town_position char_id=%s channel=%s resource=%s x=%s changed=%s",
-                     session.char_id, channel, *position, moved)
-            return 35, Writer().u16(0).bytes()
+        try:
+            data = json.loads(content)
+        except (ValueError, RecursionError):
+            data = None
+        if isinstance(data, dict):
+            position = town_position(data)
+            if position is not None:
+                new_position = None if position[1] == -999 else position
+                moved = session.town_position != new_position
+                session.town_position = new_position
+                log.info("town_position char_id=%s channel=%s resource=%s x=%s changed=%s",
+                         session.char_id, channel, *position, moved)
+                return 35, Writer().u16(0).bytes()
+            route = world_position(data)
+            if route is not None:
+                session.world_position = route
+                log.info("world_position char_id=%s channel=%s world=%s start=%s end=%s",
+                         session.char_id, channel, *route)
+                return 35, Writer().u16(0).bytes()
     # There is no chat relay/storage in this offline backend. Return the
     # protocol error code instead of claiming a message was delivered.
     log.info(
@@ -71,6 +94,7 @@ async def change_channel(session, payload: bytes):
     session.channel = channel
     session.channel_data = data
     session.town_position = None
+    session.world_position = None
     return 386, Writer().u16(0).string(channel).bytes()
 
 

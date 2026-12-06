@@ -170,6 +170,7 @@ class Session:
         self.user_token = ""
         self.channel = ""
         self.town_position = None
+        self.world_position = None
         self.local_market_quotes = set()
         self.stamina_quote = None
         self.daily_entries = None
