@@ -1,3 +1,12 @@
+## 2026-12-06 · Adventure 18–23
+
+- Production restarted through `server/run_all.sh` on `ad7b92860dd2b94362ce7806402d6bcb887f2d5a`, `monster2_db` / `monster2`, HTTP/TCP PID `19611/19612`. Installed APK `35475aff376475240daffd175fdc09496cb6e32bf950f7a26d221ba0e9f9a707`. No migration. Gameplay writes came from the controlled QA character.
+- Last Ditch 18: mask 13, 98 EXP, 10 silver, items 10003/154. First Trainer opening crashed in Android MediaCodec after a valid 136/210, then succeeded after re-entry. Horror Base 19: mask 15, 100 EXP, 10 silver, items 10003/39. Restart and cold relogin preserved both results, World 2 reached 23 and retained claims 9/18.
+- Reception 21: mask 15, Officer event 19, 108 EXP, 10 silver, items 10003/41. Route 33 caught Aqusaur with one Para Ball. Gym 22: mask 15, both trees handled by supporting Pet with 722/746, 110 EXP, 10 silver, items 10003/154. Icy Square 23: mask 15, ice switch and all three objectives, 112 EXP, 10 silver, items 10003/40. World 3 reached 9. Quest 20032 and Routes 36/37 committed. Cold relogin retained all five clears and World 3 at 9 stars. Quest 2036 unlocked The Tower.
+- `ad7b928` handles configured World Map position notices on a joined channel without changing DB coordinates or accepting normal chat. Before the fix Route 30 showed Failed with 45/35 code 1. After rollout Route 31 and later valid notices returned code 0. The unrelated Home chat channel still lacks relay.
+- 182 Python tests passed with `monster2_test_db`, including sweep/retry and route validation. Both Lua harnesses passed on modules extracted from the signed APK. Batch review checked 290 definitions and 318 portal cells, 267 definitions have no known structural errors, 23 have blockers and 145 still include unverified event families.
+- Private screenshots and correlated logs in `~/.local/state/monster2/adventure-20261206/`. Working tree retains the 162 pre-existing artifact deletions outside commits. Authoritative quota 99% at start and 8% at stabilization. The Tower is the next map. [Progress](ADVENTURE_AUTOPLAY_PROGRESS.json)
+
 ## 2026-12-05 · Exploration production
 
 - `f341cbc` là revision chạy thật qua `server/run_all.sh`, HTTP/TCP PID `45757/45758`, database `monster2_db`, role `monster2`. `doctor` qua và APK đã cài khớp hash `35475aff376475240daffd175fdc09496cb6e32bf950f7a26d221ba0e9f9a707`. Backup cũ đã restore thử thành công. Launcher QA qua `monster2_test_db` và đã dừng.

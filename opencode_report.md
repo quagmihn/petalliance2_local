@@ -1,5 +1,11 @@
 # Monster2 official runtime checkpoint
 
+## 2026-12-06 · Five consecutive Adventure clears
+
+Official `server/run_all.sh` runs `ad7b928` on `monster2_db` as `monster2`. World Map route position notices returned error through the chat ACK despite a valid move. Valid route notices now record session position and returned `35/code 0` in Waydroid. No schema change. PostgreSQL regression passed 182 Python tests and the two Adventure Lua harnesses passed against the signed APK contents.
+
+The production QA player cleared Normal Adventures 18, 19, 21, 22 and 23 in route order. See each record for crowns, quest and reward evidence, cold relogin and the unlocked The Tower gate. [Progress](docs/reconstruction/ADVENTURE_AUTOPLAY_PROGRESS.json) · [Checkpoint](docs/reconstruction/EXECUTION_CHECKPOINT.md)
+
 ## 2026-12-03 · Seven-day milestone
 
 The official launcher started `4b22d25913549bf16a35b1e9faad837588cfa847` on `monster2_db` as `monster2`. The prior Seven-day expiry failure is fixed and the full suite passed 173 tests with PostgreSQL. Actual Waydroid claims and purchases passed on the isolated test profile. Production cold login and the expired UI state were verified separately. Team Battle, Laboratory and full Arena acceptance remain open. The GitHub release remains pending the production acceptance gate.

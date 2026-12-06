@@ -1,6 +1,13 @@
 - 2026-11-29: P6 seven-day server expiry removed / client day clamp patched in decoded_lua (needs rebuild+verify); skill book lang_en keys added; grant script drafted (not applied).
 # Implementation backlog
 
+## Adventure frontier · 2026-12-06
+
+1. Enter The Tower 24 Normal on the existing QA character. Route 37 quest `2036` and the unlock survived cold relogin. Record The Tower quest `20033` and its successor.
+2. Preserve World 2 at its earned 23 stars and World 3 at 9 unless real gameplay grants more. Optional Last Ditch replay can collect the missed floor 2 gold. Rerun mobile sweep after relogin if investigating a reward regression.
+3. If Last Ditch's native crash repeats, capture a new crash buffer and test with only QA audio settings changed. One retry succeeded. Avoid changing the battle handler based on the initial native stack alone.
+4. For the next batch, keep the 23 blocked definitions separate from the 145 with unverified event families. Use the portal audit and individual acceptance records. [Progress](ADVENTURE_AUTOPLAY_PROGRESS.json)
+
 ## 2026-12-03 · Next milestone
 
 1. Recover ADB connectivity to Waydroid. With `monster2_test_db` and the Arena replay probe off, verify from the QA UI that Challenge returns a rejection, the lobby stays usable, the score is unchanged, and the shop can still open. Record the wire ACK and installed APK identity. The guard is committed locally in `05bd3e2` and production rollout is pending this check.

@@ -38,6 +38,12 @@ Kiểm tra quota ở ranh giới milestone bằng nguồn có thẩm quyền, ch
 
 ## Latest Development Handoff
 
+### Adventure 18–23 · 2026-12-06
+
+- Official launcher chạy commit `ad7b928`, HTTP/TCP PID `19611/19612`, `monster2_db` role `monster2`. APK Waydroid SHA256 `35475aff376475240daffd175fdc09496cb6e32bf950f7a26d221ba0e9f9a707`.
+- Sửa `45/35`: xác thực gói vị trí World Map theo node trong catalog và lưu vào phiên. Route 31–37 dùng ACK code 0. Bộ test PostgreSQL 182 ca và hai Lua harness qua. Audit kiểm tra 318 portal trong 290 Adventure, không thấy portal ngoài lưới.
+- QA đã clear Last Ditch 18 (hai sao), Horror Base 19, Reception 21, Gym 22 và Icy Square 23 (ba sao mỗi map). World 2 giữ claim 9/18 và tăng 18 → 23. World 3 đạt 9 sao. Cold relogin xác minh cả năm lượt clear. Quest `2036` đã mở The Tower 24. Quota 6% ở mốc nghiệm thu cuối. Phiên sau bắt đầu từ The Tower Normal. [Checkpoint](docs/reconstruction/EXECUTION_CHECKPOINT.md)
+
 ### Adventure stars và Exploration · 2026-12-05
 
 - `f341cbc` chạy qua launcher chính tại canonical root, `monster2_db` role `monster2`, HTTP/TCP PID `45757/45758`. APK cài khớp manifest `35475aff376475240daffd175fdc09496cb6e32bf950f7a26d221ba0e9f9a707`. Giữ APK cũ, backup và ảnh ở thư mục state riêng. Backup restore thử thành công. Không có migration hoặc sửa lịch sử.
