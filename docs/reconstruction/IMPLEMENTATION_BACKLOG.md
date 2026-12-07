@@ -1,6 +1,14 @@
 - 2026-11-29: P6 seven-day server expiry removed / client day clamp patched in decoded_lua (needs rebuild+verify); skill book lang_en keys added; grant script drafted (not applied).
 # Implementation backlog
 
+## Luồng hiện hành · Production-first
+
+1. Tiếp nhận báo lỗi trên launcher chính từ Human Playtest. Thu cùng phiên thời điểm, Adventure hoặc thao tác, request/ACK, Lua và DB. Sửa trực tiếp canonical source rồi kiểm tra lại bằng Waydroid trên `monster2_db`.
+2. Khi tiếp tục tuyến QA cũ, Depot 30 Normal đã mở sau Dark Eye và quest `2048`. Lô 29–33 hiện đạt 1/5. Người chơi điều khiển màn trừ khi có yêu cầu riêng.
+3. `monster2_restore_verify_20261118` để nguyên tới khi có quyền đọc và dump được các bảng do `postgres` sở hữu. Database này đứng ngoài launcher. [Launcher parity](LAUNCHER_PARITY_REPORT.md)
+
+Các hướng dẫn test/play bên dưới mô tả các mốc lịch sử.
+
 ## Adventure frontier · Lô Normal 24–28
 
 Dark Eye 29 Normal đã khả dụng trên nhân vật QA sau cold relogin. Clear quest `20038`, theo dõi route đến Depot 30 và ghi tiếp từng bản ghi trong JSON. Giữ riêng 23 cấu hình bị chặn theo audit và 145 màn có loại sự kiện chưa nghiệm thu. [Tiến độ](ADVENTURE_AUTOPLAY_PROGRESS.json)

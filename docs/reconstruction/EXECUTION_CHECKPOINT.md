@@ -1,3 +1,11 @@
+## 2026-12-07 · Production-first và đăng nhập
+
+- APK chính đã cold login vào World Scene trên `9a968c8922a9b0331d66aa110b21b052bde7d5a3`. Hai process `149160/149161` chạy từ thư mục `server/` chính, `monster2_db` role `monster2`. HTTP discovery từ Android trả đúng TCP endpoint và ACK `2130/2126`, `131/132`, `2156/2183`, `770/747` đều code 0. [Launcher parity](LAUNCHER_PARITY_REPORT.md)
+- Lỗi đầu phiên nằm ở runtime. HTTP cũ thoát 137, HTTP 8080 từ chối kết nối, Waydroid không giữ IP. Đã khởi động official launcher và restart session Waydroid đang có. Không có bằng chứng serializer đăng nhập lỗi. Nguyên nhân hệ thống giết process cũ chưa xác định.
+- Giữ một launcher với mode `doctor` và một database/role cho gameplay. Các bài integration cũ vẫn có guard. 124 test qua, 59 skip. Validator của skill và `check-env.sh --doctor` qua.
+- Năm DB phụ đã sao lưu và xóa theo tên. Giữ một DB restore thiếu quyền dump. Không reset nhân vật, sửa APK, đổi schema hoặc chạy thêm Adventure. Tiến độ cũ Dark Eye 29 có mask 15 và quest 2048 sau cold relogin, đã cập nhật bản ghi từ bằng chứng phiên trước. Depot 30 là điểm tiếp tục của tuyến QA.
+- Người dùng tự chơi qua launcher chính từ đây. Bước tiếp theo khi có lỗi là thu thao tác và timestamp từ Human Playtest, truy HTTP/TCP, Lua và DB trên cùng phiên. [Backlog](IMPLEMENTATION_BACKLOG.md)
+
 ## 2026-12-06 · Lô Normal 24–28
 
 - Launcher chính đã restart tại canonical root, revision `f65f1818ed9330536d7e9a61819f57c63480caaf`. HTTP/TCP `90479/90480` lắng nghe `192.168.240.1:8080/5568` với `monster2_db` role `monster2`. APK Waydroid khớp hash trong AGENTS. Bash syntax và `doctor` qua, không cần chỉnh launcher, migration hay thay APK.

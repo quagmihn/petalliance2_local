@@ -1,17 +1,29 @@
 # Official launcher parity
 
-The default invocation from the repository is `./server/run_all.sh`.
-It loads the private `local` profile, verifies `monster2_db`, and serves
-the configured Waydroid bridge. The tracked defaults select the current
-Gacha catalog and local-only payment. Plain settings in the optional
-ignored `server/.env.production` can configure connection details.
-Explicit `production` disables simulation. The test profile requires an
-explicit test database connection. The play option retains its separate
-legacy database.
+## 2026-12-07 · Một launcher, một database gameplay
 
-Startup records Git commit, both database pools, listener addresses, the
-expected Android package and hash, and the resolved content hashes. It
-fails for occupied ports without stopping the listening process.
+`./server/run_all.sh` và `./server/run_all.sh doctor` dùng chung preset, catalog và Python source trong checkout chính. Launcher kiểm tra `monster2_db` và role `monster2` trước khi mở dịch vụ. Các lệnh profile cũ bị từ chối. Tùy chọn local và cờ thanh toán mô phỏng vẫn theo cấu hình chính.
+
+### Kết nối Waydroid
+
+- Khi bắt đầu, không có listener 8080/5568. HTTP 8080 trả `Connection refused`. Nhật ký unit trước đó ghi HTTP child bị kill rồi launcher thoát 137. Chưa có bằng chứng đủ để xác định tác nhân gửi tín hiệu.
+- Bridge host `192.168.240.1/24` tồn tại, nhưng container đang frozen và sau khi thức dậy không có địa chỉ IPv4. Restart session Waydroid hiện có làm DHCP cấp lại `192.168.240.112`. Giữ APK và dữ liệu app hiện có.
+- Module địa chỉ trong APK cài đặt khớp HTTP `192.168.240.1:8080` và TCP `192.168.240.1:5568`. Android nhận `200 OK` từ discovery. Sau restart revision `9a968c8922a9b0331d66aa110b21b052bde7d5a3`, HTTP/TCP PID `149160/149161` phục vụ hai cổng đó. Login có ACK code 0 cho `2130/2126`, `131/132`, `2156/2183` và `770/747`; màn World Scene tải xong. SHA256 APK `35475aff376475240daffd175fdc09496cb6e32bf950f7a26d221ba0e9f9a707`.
+- `doctor` ghi hash catalog, bind và APK tham chiếu. Probe chỉ đọc từ role `quagmihn` trên chính `monster2_db` bị từ chối bởi guard role. Kiểm thử thuần có 124 pass và 59 skip fixture DB cũ. Log và ảnh cục bộ ở `~/.local/state/monster2/production-first-20261207/`. Để nhường cổng cho launcher chạy thủ công khi unit vẫn hoạt động, dừng `systemctl --user stop monster2-production-first.service`.
+
+### Kiểm kê và dọn dẹp
+
+| Phân loại | Xử lý |
+| --- | --- |
+| REQUIRED_RUNTIME, REQUIRED_SOURCE, REQUIRED_ASSETS | Giữ launcher, Python, SQL, catalog, Lua, asset gốc và đầu vào build APK. |
+| REQUIRED_TESTS, DOCUMENTATION | Giữ test và guard của fixture, công cụ phục dựng, báo cáo lịch sử. |
+| GENERATED_BUILD, TEMPORARY_LOG | Giữ APK cài được và bằng chứng đang tham chiếu. Xóa 91 bytecode cache có thể tạo lại từ sáu thư mục đã kiểm tra. |
+| OBSOLETE_QA | Prune metadata của một worktree không còn thư mục. Bỏ mẫu `server/.env.play.example` hết công dụng và lưu file `server/.env.play` ra ngoài Git. |
+| OLD_BACKUP, UNREFERENCED_FILE | Giữ backup phục hồi và dữ liệu hoặc artifact chưa chứng minh được là dư. 162 lượt xóa artifact có trước vẫn để ngoài commit. |
+
+Trước khi dọn PostgreSQL, xác minh tên, owner, kết nối đang hoạt động và tham chiếu launcher. Đã lưu custom dump cho `monster2_db` và năm DB cũ. Cả sáu archive qua `pg_restore --list`, giải mã toàn bộ và xác minh SHA256. Phiên này không tạo database để chạy restore thử. Archive và checksum nằm ngoài Git trong thư mục state riêng.
+
+Đã xóa theo tên `monster2_test_db`, `monster2_restore_content_5b9f98eb`, `monster2_restore_gacha_b4bbb27f`, `monster2_restore_purchase_1217ccbe` và `monster2_restore_verify`. `monster2_play_db` đã không tồn tại trước phiên. Giữ `monster2_restore_verify_20261118` vì `pg_dump` gặp `permission denied for table accounts` trên bảng thuộc role `postgres`. Giữ `pet_alliance_2_emu` vì chưa xác nhận thuộc quy trình này. Launcher chỉ dùng `monster2_db`.
 
 ## 2026-11-28 · Connection recovery after stale listener mixup
 

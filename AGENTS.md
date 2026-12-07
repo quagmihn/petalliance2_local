@@ -43,6 +43,13 @@ Kiểm tra quota ở ranh giới milestone bằng nguồn có thẩm quyền, ch
 
 ## Latest Development Handoff
 
+### Production-first · 2026-12-07
+
+- APK `com.petalliance2.sea` SHA256 `35475aff376475240daffd175fdc09496cb6e32bf950f7a26d221ba0e9f9a707` đã cold login và vào World Scene trên bản `9a968c8`. Launcher chính phục vụ `monster2_db` role `monster2`, HTTP/TCP PID `149160/149161`.
+- Lần đầu kiểm tra HTTP từ chối kết nối. Log lần chạy cũ ghi HTTP bị kill, mã thoát 137. Waydroid chưa có IP. Khởi động launcher và restart session Waydroid để cấp lại IP đã khôi phục HTTP discovery, TCP và đăng nhập. Không chỉnh giao thức hoặc APK.
+- Đã bỏ các profile launcher thay thế và sao lưu, dọn năm database cũ. `monster2_restore_verify_20261118` còn giữ vì chưa đủ quyền dump bảng. 124 test qua, 59 ca fixture cũ được bỏ qua. [Báo cáo launcher](docs/reconstruction/LAUNCHER_PARITY_REPORT.md)
+- Từ đây dùng Human Playtest trên launcher chính. Điểm tiếp tục của tuyến QA là Depot 30 Normal sau Dark Eye 29. [Checkpoint](docs/reconstruction/EXECUTION_CHECKPOINT.md)
+
 ### Lô Adventure Normal 24–28 · 2026-12-06
 
 - Waydroid production đã xác minh The Tower 24, Wastland 25, Cold Forest 26, Battlefield 27 và Congress 28. Cả năm có mask 15, thưởng đúng cấu hình, quest đã nộp và giữ tiến trình sau restart/cold relogin. Tổng bản ghi `PRODUCTION_WAYDROID_VERIFIED` trong đồ thị là 19. World 3 tăng 9 → 24 sao.
