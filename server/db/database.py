@@ -1804,7 +1804,8 @@ class Database:
                 raw_values[key] = int(int(normalized[-1]) + 1 in daily["gifts"])
             elif normalized == "local_freedom":
                 raw_values[key] = freedom(stored)
-            elif normalized in ("local_unlimited_pet_storage", "local_unlimited_item_storage"):
+            elif normalized in ("local_unlimited_pet_storage", "local_unlimited_item_storage",
+                                "local_unlimited_gold_purchases", "local_unlimited_stamina_purchases"):
                 raw_values[key] = enabled(normalized.upper())
             elif normalized == "goldcoin":
                 raw_values[key] = (silver if silver is not None

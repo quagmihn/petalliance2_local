@@ -1,5 +1,6 @@
 """Repackage the verified runtime APK with scene and quest error recovery fixes."""
 import argparse
+import shutil
 import zipfile
 import struct
 import base64
@@ -7,8 +8,32 @@ from pathlib import Path
 from build_client_patch import (ADVENTURE_MAP, GACHA_VIEW, MONTH_CARD_VIEW, PET_EDUCATION, WORLD_MAP, WORLD_MAP_AWARDS,
                                 PET_EVOLUTION_ELIGIBILITY, patch_adventure_goals, patch_capture_month_card,
                                 patch_gacha_rules, patch_pet_education, patch_pet_evolution_eligibility,
-                                patch_world_map_crowns, patch_world_map_exploration)
+                                patch_world_map_crowns, patch_world_map_exploration, patch_exchange,
+                                patch_calendar_signin, patch_inherit_error, patch_science_reset)
 from decode_lua import decrypt, encrypt
+
+
+def overlay_gameplay(input_apk, output_apk):
+    patches = {"assets/src/GameMgr/Player/ExchangeViewMgr.lua": patch_exchange,
+               "assets/src/GameMgr/Player/CheckViewMgr.lua": patch_calendar_signin,
+               "assets/src/GameMgr/Pet/PetEatPetViewMgr.lua": patch_inherit_error,
+               "assets/src/GameMgr/Data/ScienceInfo.lua": patch_science_reset,
+               "assets/src/GameMgr/Searching/AdvCharMgr.lua": None,
+               "assets/src/GameMgr/Searching/SearchingMgr.lua": None}
+    with zipfile.ZipFile(input_apk) as source:
+        if not patches.keys() <= set(source.namelist()):
+            raise ValueError("the input APK is missing modules required by the gameplay overlay")
+    shutil.copyfile(input_apk, output_apk)
+    # Leave native asset offsets and alignment intact. Only replace Lua entries.
+    with zipfile.ZipFile(output_apk, "a") as output:
+        output.filelist = [entry for entry in output.filelist if entry.filename not in patches
+                           and not (entry.filename.startswith("META-INF/")
+                                    and entry.filename.rsplit(".", 1)[-1].upper() in {"RSA", "SF", "MF", "DSA", "EC"})]
+        output.NameToInfo = {entry.filename: entry for entry in output.filelist}
+        for name, patch in patches.items():
+            source = (Path("decoded_lua") / name).read_text(encoding="utf-8")
+            data = b"XXTEA" + encrypt((patch(source) if patch else source).encode(), b"kyopkm")
+            output.writestr(name, data, compress_type=zipfile.ZIP_DEFLATED)
 
 
 def patch_activity_config(data):
@@ -75,7 +100,12 @@ def main():
                       help="render crowns and read authoritative Exploration totals on World Map")
     mode.add_argument("--gameplay-recovery-overlay", action="store_true",
                       help="overlay Super Evolution, Adventure re-entry, capture and Pet draw fixes")
+    mode.add_argument("--gameplay-fixes-overlay", action="store_true",
+                      help="overlay the private-local diamond exchange and calendar sign-in UI")
     args = p.parse_args()
+    if args.gameplay_fixes_overlay:
+        overlay_gameplay(args.input, args.output)
+        return
     if args.gameplay_recovery_overlay:
         patches = {str(path): patch for path, patch in (
             (PET_EDUCATION, patch_pet_education), (PET_EVOLUTION_ELIGIBILITY, patch_pet_evolution_eligibility),

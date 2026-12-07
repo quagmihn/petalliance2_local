@@ -3,6 +3,19 @@
 
 ## Luồng hiện hành · Production-first
 
+### Science và Inherit
+
+1. Xác minh UI P2–P4 trên Waydroid. Mở Laboratory, làm refresh rồi thử node Sub 7. Sau đó dùng node Main đủ Lv.10 và vật liệu gốc để nghiệm thu Science Star-up. Cả ba đã qua probe rollback, nhánh Main cấp thấp và hand-in có Waydroid cũ.
+2. Hoàn thiện Inherit chỉ sau khi xác minh quy tắc chuyển kỹ năng và donor. Dùng Pet disposable và backup có thể phục hồi. [Bằng chứng Science/Inherit](SCIENCE_INHERIT_ACCEPTANCE.md)
+
+### Hàng đợi gameplay khác
+
+1. Đối chiếu lỗi World đen của APK NPC ứng viên với bản đã rollback. Sau khi render bình thường, nghiệm thu tách đỏ/xanh. Secret Path 2 Scene 44 có nhóm xanh 2 với cả hai cờ. Wise Arena 3 floor 2 Scene 96 có nhóm đỏ 3 để thử bước NPC một ô. Ca liền kề Dark Eye 29 trước đây đã khởi trận và lưu chiến thắng. Kiểm tra defeated sau reconnect.
+2. Nghiệm thu Science refresh, Sub, star-up và reset 06:00. Kiểm tra claim Collection trên QA hiện có.
+3. Xác minh điều kiện thay kỹ năng Pet Inherit `371/374` rồi thử donor disposable. Tách Auto Looting `1074/1109`, `1138/1136`, `1041/1066` khỏi Maze/Lost Tower `855/883`. [Báo cáo gameplay](GAMEPLAY_FIXES_20261207.md)
+
+## Các mốc tiếp nối trước đó
+
 1. Tiếp nhận báo lỗi trên launcher chính từ Human Playtest. Thu cùng phiên thời điểm, Adventure hoặc thao tác, request/ACK, Lua và DB. Sửa trực tiếp canonical source rồi kiểm tra lại bằng Waydroid trên `monster2_db`.
 2. Khi tiếp tục tuyến QA cũ, Depot 30 Normal đã mở sau Dark Eye và quest `2048`. Lô 29–33 hiện đạt 1/5. Người chơi điều khiển màn trừ khi có yêu cầu riêng.
 3. `monster2_restore_verify_20261118` để nguyên tới khi có quyền đọc và dump được các bảng do `postgres` sở hữu. Database này đứng ngoài launcher. [Launcher parity](LAUNCHER_PARITY_REPORT.md)

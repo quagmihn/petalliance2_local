@@ -33,7 +33,7 @@ SearchingMgr = {
     mapInfoTable = {[trainerTile] = 0, [first] = 0},
     eventInfoTable = {[trainerTile] = LtEventOption.EVENT_TRAINER, [first] = LtEventOption.EVENT_VOID},
     eventStateInfoTable = state,
-    itemTypeTable = {[trainerTile] = {id = 3, groupCode = "trainer", pokemons = {11}}},
+    itemTypeTable = {[trainerTile] = {id = 3, groupCode = "trainer", pokemons = {11}, autoAttack = 1}},
     checkPlayer = function(tile)
         local x, y = coords(tile)
         local px, py = coords(SearchingMgr.playerCurrPosition)
@@ -65,9 +65,37 @@ trainers.stepToBlock = function(char, tile)
 end
 trainers.addTrainer(trainer)
 state[trainerTile] = 1
-assert(not trainers.check(trainer))                               -- merely adjacent
+assert(trainers.check(trainer))                                   -- adjacent red tile
 assert(not trainers.check(trainer, index(5, 2)))                  -- outside vision
 assert(not trainers.check(trainer, index(2, 3)))                  -- beside/outside vision
+local trainerEvent = SearchingMgr.itemTypeTable[trainerTile]
+trainerEvent.disappear = 1                                         -- blue even with autoAttack set
+assert(not trainers.check(trainer, first))
+assert(not trainers.check(trainer, second))
+assert(not trainers.findForcedTrainer())
+trainers.setWatching(trainer)
+assert(not trainer.info.handle)
+trainers.clickEvent(trainer)
+clicked()
+assert(#battles == 1 and #stepped == 0 and battles[1][2] == 96)     -- explicit blue challenge
+trainers.recoverRejectedBattle(trainerTile)
+trainer.info.rejectedPosition = nil
+battles = {}
+trainerEvent.disappear = 0
+SearchingMgr.itemTypeTable[trainerTile].autoAttack = 0
+assert(not trainers.check(trainer))
+SearchingMgr.itemTypeTable[trainerTile].autoAttack = 1
+SearchingMgr.onmove = true
+assert(not trainers.findForcedTrainer())
+SearchingMgr.onmove = false
+local otherTile = index(3, 3)
+local other = {info = {pos = otherTile, floor = 1, vision = 2, direction = {c = 0, r = -1}}}
+state[otherTile] = 1
+SearchingMgr.mapInfoTable[otherTile] = 0
+SearchingMgr.itemTypeTable[otherTile] = {autoAttack = 1}
+trainers.addTrainer(other)
+assert(trainers.check(other) and trainers.findForcedTrainer() == trainer) -- overlapping zones
+state[otherTile] = 3
 assert(trainers.approachTile(trainer, second) == first)
 blocked[first] = true
 assert(not trainers.check(trainer, second))                       -- blocked path
@@ -80,10 +108,9 @@ assert(not trainers.check(trainer, second))                       -- defeated
 trainers.battle_(trainer)
 assert(#battles == 0 and not SearchingMgr.onbattle)
 state[trainerTile] = 1
-SearchingMgr.playerCurrPosition = index(2, 3)
-trainers.clickEvent(trainer)
-clicked()
-assert(#battles == 1 and #stepped == 0 and battles[1][2] == 96)     -- adjacent tap
+trainers.battle_(trainers.findForcedTrainer())
+assert(#battles == 1 and #stepped == 0 and battles[1][2] == 96)     -- adjacent automatic
+assert(not trainers.findForcedTrainer())                         -- existing battle
 trainers.recoverRejectedBattle(trainerTile)
 assert(SearchingMgr.canMove and not SearchingMgr.onbattle and state[trainerTile] == 1)
 assert(not trainers.check(trainer))                               -- reject doesn't retrigger

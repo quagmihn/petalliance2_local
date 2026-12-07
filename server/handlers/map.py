@@ -30,17 +30,14 @@ def _quests():
 EMPTY_STARTUP_ACKS = {
     1074: (1109, lambda: Writer().u16(0).vector_strings([]).string("").bytes()), # explore
     1338: (1433, lambda: Writer().u16(0).string("{}").bytes()),                 # map events
-    806: (676, lambda: Writer().u16(0).string("").bytes()),                     # signin
     324: (320, lambda: Writer().i32(0).string("").i32(0).u8(0).bytes()),        # bulletin list
     18: (17, lambda: Writer().u16(0).bytes()),                                   # tower recovery
     55: (54, lambda: Writer().u16(0).u32(0).bytes()),                            # pet wiki
     96: (97, lambda: Writer().u16(0).u8(0).bytes()),                             # wishing trees
-    69: (70, lambda: Writer().u16(0).u8(0).bytes()),                             # potentials
     347: (253, lambda: Writer().u16(0).u32(0).bytes()),                          # friends
     2999: (2997, lambda: Writer().u16(0).u32(0).string("").bytes()),             # current adventure
     3104: (3106, lambda: Writer().i32(0).string("").i32(0).u8(0).u32(1).bytes()), # month card
     412: (410, lambda: Writer().u16(0).u64(0).bytes()),                           # world open time
-    659: (651, lambda: Writer().u16(0).u8(0).u8(0).u8(0).string("").bytes()),    # science data
     446: (450, lambda: Writer().u16(0).u32(0).u32(0).u32(0).u32(0).u32(0).bytes()), # world boss
     785: (26, lambda: Writer().u16(0).u32(0).bytes()),                            # quest list
 }

@@ -1,5 +1,17 @@
 # Monster2 official runtime checkpoint
 
+## 2026-12-07 · Science Point từ Bag
+
+Hộp 12000 dùng luồng Bag `516/526`, trừ stack và tăng đúng 100 Science Point mỗi hộp. Waydroid xác minh USE và USE 10 TIMES, ví QA giữ 1.156 điểm sau cold login. Probe DB chính qua retry, overflow, refresh 06:00, Sub và Science star-up. Giữ thay đổi ngoài index. [Nghiệm thu Science/Inherit](docs/reconstruction/SCIENCE_INHERIT_ACCEPTANCE.md)
+
+## 2026-12-07 · NPC đỏ và xanh
+
+Trainer tự đánh chỉ khi `autoAttack == 1` và `disappear ~= 1`. Harness xác minh nhóm xanh có cả hai cờ vẫn đứng yên và có thể được thách đấu chủ động. Server chính restart qua launcher. APK ứng viên hiện World đen sau đăng nhập nên đã quay lại APK và manifest trước. Bản sửa trong source còn chờ nghiệm thu Waydroid. [Báo cáo gameplay](docs/reconstruction/GAMEPLAY_FIXES_20261207.md)
+
+## 2026-12-07 · Economy, Sign In, Achievement và Science
+
+Official launcher dùng canonical source chưa commit, Git base `f331c42` và `monster2_db` / role `monster2`. QA Waydroid xác minh mua vàng và stamina quá giới hạn cũ, điểm danh, Trophy 1135, Potential mua/reset, đi Laboratory, nộp nguyên liệu và nâng HP Main. Dark Eye 29 tự mở trận trên ô đỏ liền kề và lưu chiến thắng. Còn nghiệm thu Trainer bước một ô trên map thứ hai, Science Sub/refresh/star-up, và truy hợp đồng Inherit, Auto Looting, Lost Tower. Phiên này giữ thay đổi ngoài Git index theo yêu cầu. [Bằng chứng gameplay](docs/reconstruction/GAMEPLAY_FIXES_20261207.md) · [Checkpoint](docs/reconstruction/EXECUTION_CHECKPOINT.md)
+
 ## 2026-12-06 · Five consecutive Adventure clears
 
 Official `server/run_all.sh` runs `ad7b928` on `monster2_db` as `monster2`. World Map route position notices returned error through the chat ACK despite a valid move. Valid route notices now record session position and returned `35/code 0` in Waydroid. No schema change. PostgreSQL regression passed 182 Python tests and the two Adventure Lua harnesses passed against the signed APK contents.

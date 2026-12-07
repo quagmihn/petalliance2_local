@@ -88,10 +88,12 @@ async def get_character_values(session, payload: bytes):
         totals = await session.db.exploration_totals(session.char_id)
         values.update({key: total for world, total in totals.items()
                        if (key := f"{TOTAL_KEY_PREFIX}{world}") in keys})
-    if {key.lower() for key in keys} == QUOTE_KEYS:
+    if QUOTE_KEYS <= {key.lower() for key in keys}:
         now = int(time.time())
         lower_values = {k.lower(): v for k, v in values.items()}
-        session.stamina_quote = (session.char_id, local_day(now), purchases_today(lower_values, now))
+        session.exchange_quotes = {kind: (session.char_id, local_day(now),
+                                          purchases_today(lower_values, now, kind))
+                                   for kind in ("power", "gcash")}
     if "vipShopUnlimited" in keys:
         values["vipShopUnlimited"] = unlimited_shop()
     logger = logging.getLogger("game_socket")

@@ -42,6 +42,15 @@ async def grant_rewards(conn, char_id: int, rewards: list[dict],
             wallet_changed = True
         elif kind == "exp":
             await grant_character_exp(conn, char_id, amount)
+        elif kind == "sciencepoint":
+            updated = await conn.fetchval(
+                """UPDATE characters SET game_values=game_values || jsonb_build_object(
+                       'sciencepoint',coalesce((game_values->>'sciencepoint')::bigint,0)+$2::bigint)
+                   WHERE char_id=$1 AND coalesce((game_values->>'sciencepoint')::bigint,0) <= $3
+                   RETURNING char_id""", char_id, amount, MAX_STACK - amount)
+            if updated is None:
+                raise ValueError("Science Point reward exceeds the wallet limit")
+            wallet_changed = True
         elif kind == "item":
             await conn.execute(
                 """INSERT INTO inventory(char_id,item_id,count) VALUES($1,$2,$3)

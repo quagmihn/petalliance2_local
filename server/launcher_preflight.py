@@ -51,7 +51,9 @@ def runtime_content():
         "events": ("ActivityInfoClient.dat", "SevenDayInfo.dat", "FirstRechargeAwardInfo.dat",
                    "RewardInfo.dat", "NormalRechargeInfo.dat", "MonthCardRechargeInfo.dat", "firstRecharge.txt"),
         "quests": ("NewQuestInfo.dat", "story.txt", "AchievementInfo.dat", "PokemonAchievementInfo.dat",
-                   "ExperienceInfo.dat", "BuyPowerInfo.dat"),
+                   "ExperienceInfo.dat", "BuyPowerInfo.dat", "GoldPointInfo.dat",
+                   "SigninInfo.dat", "SigninRepairCostInfo.dat", "AchievementInfo.dat", "PotentialInfo.dat",
+                   "ScienceInfo.dat", "ScienceConsumeInfo.dat"),
     }
     resolved = {}
     for group, names in groups.items():
@@ -112,7 +114,8 @@ def main():
     payment = payment_mode()
     report("local_features", {flag: enabled(flag) for flag in (
         "LOCAL_FREEDOM_MODE", "LOCAL_UNLIMITED_PET_STORAGE", "LOCAL_UNLIMITED_ITEM_STORAGE",
-        "LOCAL_UNLIMITED_SILVER", "LOCAL_MARKET_SHOP", "LOCAL_NPC_ARENA", SUPER_EVOLUTION_RELATION_OPTIONAL)})
+        "LOCAL_UNLIMITED_SILVER", "LOCAL_UNLIMITED_GOLD_PURCHASES", "LOCAL_UNLIMITED_STAMINA_PURCHASES",
+        "LOCAL_MARKET_SHOP", "LOCAL_NPC_ARENA", SUPER_EVOLUTION_RELATION_OPTIONAL)})
     path = os.environ["MONSTER2_DRAW_CATALOG"]
     try:
         report("gacha_catalog", catalog_report(path))

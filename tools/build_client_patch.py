@@ -9,6 +9,90 @@ import sys
 from decode_lua import encrypt
 
 
+def patch_exchange(source: str) -> str:
+    query = '"todayBuyGCashCount","lastBuyGCashTime"'
+    source = source.replace(query, query + ',"local_unlimited_gold_purchases","local_unlimited_stamina_purchases"', 1)
+    anchor = '        local powerInfoS ='
+    source = source.replace(anchor, '''        local flags = {"local_unlimited_stamina_purchases", "local_unlimited_gold_purchases"}
+        local unlimited = CharInfo.get()[flags[buyType]]
+        local function remaining(limit)
+            if unlimited then return "∞" end
+            return math.max(0, limit-buyCount[buyType]).."/"..limit
+        end
+        local function powerOffer(index)
+            if unlimited then index = math.min(index, #CharInfo.getBuyPowerInfoAllId()) end
+            return CharInfo.getBuyPowerInfoByID(index)
+        end
+        local function goldOffer(index)
+            if unlimited then index = math.min(index, #CharInfo.getGoldPointInfoAllId()) end
+            return CharInfo.getGoldPointInfoByID(index)
+        end
+        local function sendPurchase(writer)
+            require("src.Net.NetMgr").send(function(msg, data)
+                writer(msg, data)
+                if unlimited ~= nil then Proto.writeDWORD(msg, buyCount[buyType]) end
+            end, {})
+        end
+''' + anchor, 1)
+    for currency, getter, limit, request in (
+        ("power", "BuyPower", "buyPower", "BuyPower"),
+        ("gold", "GoldPoint", "goldTimes", "BuyGCash"),
+    ):
+        for offset in ("", "+1"):
+            source = source.replace(f"CharInfo.get{getter}InfoByID(buyCount[buyType]{offset})",
+                                    f"{currency}Offer(buyCount[buyType]{offset})")
+        source = source.replace(f'vipInfo.{limit}-buyCount[buyType].."/"..vipInfo.{limit}',
+                                f"remaining(vipInfo.{limit})")
+        source = source.replace(f"buyCount[buyType] < vipInfo.{limit}",
+                                f"(unlimited or buyCount[buyType] < vipInfo.{limit})")
+        source = source.replace(
+            f'local LoginSend = require("src.Net.Send.LoginSend")\n                            LoginSend.sendCG_{request}_Req()',
+            f"sendPurchase(Proto.writeP_CG_{request}_Req)")
+    return (source.replace("if powerInfo.cost <=", "if powerInfo and powerInfo.cost <=")
+            .replace("if gCashInfo.jewel <=", "if gCashInfo and gCashInfo.jewel <="))
+
+
+def patch_calendar_signin(source: str) -> str:
+    start = source.index("function CheckViewMgr.show(scene)")
+    end = source.index("function CheckViewMgr.open(scene)", start)
+    source = source[:start] + '''function CheckViewMgr.show(scene)
+    NetInterface.sendWithBlock("GC_LoadSigninData_Ack", function()
+        require("src.Net.Send.SigninSend").sendCG_LoadSigninData_Req()
+    end, function()
+        CheckViewMgr.open(scene)
+    end, function(code)
+        TipsMgr.showError(scene, code)
+    end)
+end
+
+''' + source[end:]
+    start = source.index("function CheckViewMgr.getCurTime()")
+    end = source.index("function CheckViewMgr.setRedPoint()", start)
+    source = source[:start] + '''function CheckViewMgr.getCurTime()
+    local resetTime = CharInfo.getServerTime() + CharInfo.getServerTimeZone() - 21600
+    local today = os.date("!*t", resetTime)
+    local monthDays = {31,28,31,30,31,30,31,31,30,31,30,31}
+    if today.year % 4 == 0 and (today.year % 100 ~= 0 or today.year % 400 == 0) then
+        monthDays[2] = 29
+    end
+    return {day = today.day, totalday = monthDays[today.month]}
+end
+
+''' + source[end:]
+    return source.replace("repairTimes = repairTimes + 1",
+                          "repairTimes = repairTimes + 1\n                                            table.insert(signinTabel.days, v.id)", 1)
+
+
+def patch_inherit_error(source: str) -> str:
+    return source.replace('end, function ()\n                            StandardTipsMgr.show(1, CocosModuleMgr.createStringWithFormat({"train205", code}))',
+                          'end, function(code)\n                            TipsMgr.showError(scene, code)', 1)
+
+
+def patch_science_reset(source: str) -> str:
+    return source.replace("CocosModuleMgr.getDayTimeDiff(timesec, CharInfo.getServerTime())",
+                          "CocosModuleMgr.getDayTimeDiff(timesec, CharInfo.getServerTime(), 21600)", 1)
+
+
 PATCHES = {
     Path("assets/src/GameMgr/Update/UpdateMgr.lua"): (
         'local versionFile  = "version.xml"',

@@ -992,6 +992,14 @@ end
 
 ---角色移动后检查，是否进战斗
 function SearchingMgr.checkIfBattleAfterMove()
+    if LtMapOption.getMapType() == "ADVENTURE" then
+        local trainer = AdvCharMgr.findForcedTrainer()
+        if trainer then
+            SearchingUIMgr.TurnToBlock(trainer.info.pos)
+            AdvCharMgr.battle_(trainer)
+        end
+        return
+    end
     --训练师战斗检查
     for _,var in pairs( AdvCharMgr.getTrainers() ) do
         if var.info.floor == SearchingMapMgr.currFloor then
@@ -1156,6 +1164,15 @@ function SearchingMgr.moveWithCallback(i, callback)
             if SearchingMapMgr.firstAdventure then   --引导限制
                 --副本1中战斗限制，加引导
                 print("first battle in adventure...")
+            elseif LtMapOption.getMapType() == "ADVENTURE" then
+                local trainer = AdvCharMgr.findForcedTrainer()
+                if trainer then
+                    PlayerAnimeMgr.playAni(DungeonPlayerMgr.getPlayerTag(), "idle", true)
+                    AdvCharMgr.cancelWatching(trainer)
+                    SearchingFuncMgr.check_(SearchingMgr.playerCurrPosition)
+                    AdvCharMgr.battle_(trainer)
+                    return
+                end
             else
                 for _,var in pairs( AdvCharMgr.getTrainers() ) do
                     if var.info.floor == SearchingMapMgr.currFloor then

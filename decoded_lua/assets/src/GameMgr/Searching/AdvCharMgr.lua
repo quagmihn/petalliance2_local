@@ -4,6 +4,11 @@ local AdvCharMgr = {}
 AdvCharMgr.trainerNum = 1
 local TRAINERS = {}
 
+local function autoAggroEnabled(pos)
+    local event = SearchingMgr.itemTypeTable[pos]
+    return event and event.autoAttack == 1 and event.disappear ~= 1
+end
+
 local _STATE = {
     idle     = 0,
     walk     = 1,
@@ -455,7 +460,7 @@ function AdvCharMgr.create(info,board)
     --生成时检查[诞生于迷雾]    #set警戒  2015-11-17
     if not SearchingMgr.isFailed
     and SearchingMgr.eventStateInfoTable[block] == 1        -- 未触发
-    and SearchingMgr.itemTypeTable[block].autoAttack == 1  -- 主动出击
+    and autoAggroEnabled(block)
     then
         if AdvCharMgr.isInFront(char,3) then
             AdvCharMgr.setWatching(char)
@@ -612,9 +617,7 @@ function AdvCharMgr.setTrainerVision(char)
     local direction = char.info.direction
 
     local isDisappear = SearchingMgr.itemTypeTable[block].disappear or 0
-    local isAutoAttack = SearchingMgr.itemTypeTable[block].autoAttack or 0
-    
-    if isAutoAttack ~= 1 then
+    if not autoAggroEnabled(block) then
         vision = 0
     end
     
@@ -854,9 +857,25 @@ function AdvCharMgr.approachTile(char, playerPos)
 end
 
 function AdvCharMgr.check(char, checkPos)
+    if not autoAggroEnabled(char.info.pos) then return false end
     checkPos = checkPos or SearchingMgr.playerCurrPosition
     if LtMapOption.getMapType() == "ADVENTURE" then
-        return not SearchingMgr.onbattle and AdvCharMgr.approachTile(char, checkPos) ~= nil
+        local pos, direction = char.info.pos, char.info.direction
+        if SearchingMgr.onbattle or SearchingMgr.isFailed or char.info.floor ~= SearchingMapMgr.currFloor
+            or not direction
+            or SearchingMgr.mapInfoTable[pos] ~= 0 or SearchingMgr.eventStateInfoTable[pos] ~= 1 then
+            return false
+        end
+        if char.info.rejectedPosition == checkPos then return false end
+        char.info.rejectedPosition = nil
+        local col, row = LtMapOption.convertToCoord(pos)
+        local frontCol, frontRow = col + direction.c, row + direction.r
+        if (char.info.vision or 0) >= 1
+            and LtMapOption.convertToIndex(frontCol, frontRow) == checkPos
+            and LtMapOption.isReachable(frontCol, frontRow) then
+            return true
+        end
+        return AdvCharMgr.approachTile(char, checkPos) ~= nil
     end
     if SearchingMgr.eventStateInfoTable[char.info.pos] == 3 then   --挑战完成，不再挑战
         return false
@@ -936,7 +955,7 @@ function AdvCharMgr.activate(char)
 
     if not SearchingMgr.isFailed
         and SearchingMgr.eventStateInfoTable[block] == 1        -- 未触发
-        and SearchingMgr.itemTypeTable[block].autoAttack == 1  -- 主动出击
+        and autoAggroEnabled(block)
     then
         local PatrolDirs = SearchingMgr.itemTypeTable[char.info.pos].patrol
         if #PatrolDirs > 0 then
@@ -1378,10 +1397,21 @@ function AdvCharMgr.tutorialBattle(char, _callback)
 end
 
 ---检查是否战斗    (暂时为引导中使用)
+function AdvCharMgr.findForcedTrainer()
+    if SearchingMgr.onmove or SearchingMgr.onbattle then return nil end
+    local selected
+    for _, trainer in pairs(TRAINERS) do
+        if AdvCharMgr.check(trainer) and (not selected or trainer.info.pos < selected.info.pos) then
+            selected = trainer
+        end
+    end
+    return selected
+end
+
 function AdvCharMgr.checkIfBattle()
     for _,var in pairs( TRAINERS ) do
         if var.info.floor == SearchingMapMgr.currFloor then
-            if SearchingMgr.itemTypeTable[var.info.pos].autoAttack == 1 then  --主动出击
+            if autoAggroEnabled(var.info.pos) then
                 if SearchingMgr.eventStateInfoTable[var.info.pos] == 1 then  --未触发状态
                     if AdvCharMgr.check(var) then
                         AdvCharMgr.cancelWatching(var)  --cancel watching to avoid duplicate battle
@@ -1422,7 +1452,7 @@ end
 
 ---訓練師呈攻擊趨勢，watching
 function AdvCharMgr.setWatching(char)
-    if SearchingMgr.onbattle then return end
+    if SearchingMgr.onbattle or not autoAggroEnabled(char.info.pos) then return end
     if char.info.handle ~= nil then return end
     local scheduler = require("framework.scheduler")
     
@@ -1442,7 +1472,8 @@ function AdvCharMgr.setWatching(char)
             AdvCharMgr.cancelWatching(char)
         end
 --        if not SearchingMgr.canMove then return end  --to avoid duplicate checking
-        if AdvCharMgr.check(char) then
+        if (LtMapOption.getMapType() == "ADVENTURE" and AdvCharMgr.findForcedTrainer() == char)
+            or (LtMapOption.getMapType() ~= "ADVENTURE" and AdvCharMgr.check(char)) then
             print("watching func")
 
             local x, y = SearchingUIMgr.getBlockNode(SearchingMgr.playerCurrPosition):getPosition()

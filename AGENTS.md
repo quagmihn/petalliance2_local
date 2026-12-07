@@ -30,18 +30,41 @@
 - Trong Codex chạy từ root repository, gọi `$monster2-orchestrator <yêu cầu phát triển Monster2>`. Skill nằm tại [.agents/skills/monster2-orchestrator/SKILL.md](.agents/skills/monster2-orchestrator/SKILL.md). Nếu session chưa hiện skill mới, mở lại Codex từ root. Khi CLI không có skill picker, có thể đọc `SKILL.md` trực tiếp.
 - Master chọn workflow và dùng skill phụ theo phạm vi. Tác vụ chỉ đọc dừng ở bằng chứng trong source. Tác vụ triển khai xác minh và tích hợp thay đổi đã kiểm thử vào canonical checkout. Kiểm tra production, restart hoặc push theo quyền đã cấp cho tác vụ. [Skill registry](.agents/skills/monster2-orchestrator/references/skill-registry.md) · [Workflow routing](.agents/skills/monster2-orchestrator/references/workflows.md)
 
-## Quản lý quota Codex 5 giờ
+## Quản lý quota Codex
 
 | Quota còn lại | Cách làm |
 | --- | --- |
 | Trên 20% | Làm từng milestone gameplay độc lập. |
-| 10–20% | Hoàn tất milestone nhỏ đang làm, chạy test tập trung và ghi checkpoint. Hoãn subsystem lớn. |
-| 5–dưới 10% | Dừng tính năng mới. Ưu tiên ổn định, regression, tích hợp và bàn giao. |
-| Dưới 5% | `HANDOFF_ONLY`: bảo toàn thay đổi đã xác minh, kiểm tra launcher, chạy kiểm tra ngắn nếu đủ quota, ghi bàn giao và commit an toàn. Hoãn tính năng, migration, refactor và điều tra dài. |
+| Trên 10% đến 20% | Giới hạn phạm vi ở milestone nhỏ có thể nghiệm thu riêng. |
+| Trên 5% đến 10% | Hoàn tất bản sửa an toàn đang làm, chạy regression tập trung và ghi checkpoint. |
+| 5% hoặc thấp hơn | `HANDOFF_ONLY`: bảo toàn thay đổi, kiểm tra launcher, ghi bàn giao và dừng. |
 
-Kiểm tra quota ở ranh giới milestone bằng nguồn có thẩm quyền, chẳng hạn `account/rateLimits/read` của Codex App Server với cửa sổ 300 phút. Khi không lấy được một kết quả rõ ràng, ghi `QUOTA_STATUS=UNKNOWN`, bàn giao sớm và không suy diễn từ token, context hay thời gian. Mỗi milestone cần có thể commit độc lập.
+Kiểm tra hai quota ở ranh giới milestone bằng `account/rateLimits/read` của Codex App Server với cửa sổ 300 và 10.080 phút. Dùng tỷ lệ còn lại thấp hơn. Nếu thiếu giá trị có thẩm quyền, ghi `UNKNOWN` cho cửa sổ đó. Mọi thay đổi đợt này để ngoài index cho người dùng duyệt.
 
 ## Latest Development Handoff
+
+- **HANDOFF_ONLY · 2026-12-07.** App Server báo còn 47% cửa sổ 5 giờ và 4% cửa sổ tuần. Cú pháp launcher, `doctor` và `git diff --check` qua. HTTP/TCP vẫn ở PID `223723/223724`, DB đúng `monster2_db` / `monster2`. QA còn 1.156 điểm và 0 hộp 12000. Khi quota cho phép, nghiệm thu nút Refresh và Sub node 7 trên Waydroid. [Checkpoint](docs/reconstruction/EXECUTION_CHECKPOINT.md)
+
+### Science Point từ Bag · 2026-12-07
+
+- Hộp `12000` mở nhận 100 Science Point từ Drop 1062 → Reward 5075 → Award 244/loại 18. Backend nay tăng ví `game_values.sciencepoint` cùng giao dịch trừ stack, gửi `112/473/526` và dùng 9988 làm biểu tượng thưởng. Bản APK chính có token mở hộp nên replay không cấp lại. Không đổi schema.
+- Official launcher đã restart ở `f331c42` với source sửa chưa commit, `monster2_db` / role `monster2`, HTTP/TCP PID `223723/223724`. APK đã nghiệm thu trước đó vẫn khớp manifest. 188 test chạy, 129 qua và 59 skip, probe DB rollback qua.
+- Refresh 06:00 UTC+7, Sub 7 và Main Research Star-up đã qua probe rollback. Pet Inherit `371/374` vẫn chờ xác minh chính xác quy tắc thay kỹ năng và donor. [Báo cáo Science/Inherit](docs/reconstruction/SCIENCE_INHERIT_ACCEPTANCE.md)
+- Waydroid USE và USE 10 TIMES tăng ví QA 56 → 156 → 1.156 và trừ hộp 11 → 10 → 0. Laboratory hiển thị 1.156 sau cold login. Quota lúc bàn giao 5 giờ 52%, tuần 5%. Phiên sau nghiệm thu Refresh/Sub/Star-up qua UI khi còn quota.
+
+### Phân loại Trainer đỏ và xanh · 2026-12-07
+
+- `AdvCharMgr.lua` chỉ tự kích hoạt Trainer khi `autoAttack == 1` và `disappear ~= 1`. Cờ `disappear == 1` chọn hiệu ứng xanh trong client. Catalog có 173 nhóm mang cả hai cờ, nên kiểm tra `autoAttack` riêng từng để NPC xanh tự đánh. Tương tác chủ động vẫn dùng `clickEvent` và luồng battle cũ.
+- Harness bắt được lỗi trước sửa, sau sửa qua ca NPC xanh ở cả hai khoảng cách, bấm xanh chủ động, đỏ tự đánh, blocked, defeated và overlap. Tổng 187 ca Python, 128 qua và 59 skip theo guard cũ.
+- Official launcher đã restart tại Git base `f331c42`, source chưa commit, `monster2_db` / role `monster2`, HTTP/TCP PID `215333/215334`. APK mới `e2c7f6dc9f5e61d4c77f21b6091aee23a169d06d03f29454ab696acbaadc5e3b` đăng nhập được nhưng World hiển thị đen trên QA. APK và manifest rollback `f06b440f15f5def7171e2418871429674456e3dfeb73ac68dd9d71ace724b2fd` đã xác minh render đúng sau cold login. Bản sửa Lua vẫn ở working tree. Quota lúc bàn giao 5 giờ 78%, tuần 9%.
+- Khi QA render bình thường với bản ứng viên, thử Secret Path 2 đã clear, nhóm xanh 2 ở Scene 44. Đi qua ô gần NPC rồi bấm chủ động, kiểm tra số lần tạo trận trước/sau. Sau đó xác minh đỏ hai ô ở Wise Arena 3 floor 2 và defeated sau reconnect. [Báo cáo gameplay](docs/reconstruction/GAMEPLAY_FIXES_20261207.md)
+
+### Gameplay fixes · 2026-12-07
+
+- Official launcher dùng `monster2_db` / role `monster2`, HTTP/TCP PID `183961/183962`, Git base `f331c42d9a525ea0d4cc50909c20b1797d14828f` và mã chưa commit trong canonical root. APK `com.petalliance2.sea` mới có SHA256 `f06b440f15f5def7171e2418871429674456e3dfeb73ac68dd9d71ace724b2fd`. Giữ APK Exploration trước để rollback.
+- QA trên Waydroid đã mua Gold tới lượt 31 và stamina tới 20, điểm danh ngày 7, claim Trophy 1135, mua/reset ba nhánh Potential, đi trong Laboratory, nộp sáu Fruit Cake và nâng HP Main Lv.2. 187 ca Python, 128 qua và 59 skip. Probe ghi trên QA dùng giao dịch ngoài rollback. Không có migration hoặc reset.
+- Waydroid Dark Eye 29 tự mở trận với Krakken khi bước lên ô đỏ liền kề. PostgreSQL lưu `won`. Ca cách một tile qua Lua harness, còn thiếu nghiệm thu Waydroid và defeated sau reconnect. Pet Inherit thiếu quy tắc chuyển kỹ năng khi tiêu donor. Search Auto Looting còn thiếu settle, Maze là Lost Tower riêng. Quota App Server 10% khi bàn giao.
+- Phiên này người dùng yêu cầu review Git thủ công. Giữ mọi sửa đổi ngoài index, cùng 162 lượt xóa artifact có sẵn. [Báo cáo gameplay](docs/reconstruction/GAMEPLAY_FIXES_20261207.md)
 
 ### Production-first · 2026-12-07
 

@@ -18,7 +18,7 @@ class RewardConfigError(ValueError):
     pass
 
 
-_KINDS = {1: "g_cash", 2: "m_cash", 3: "item", 4: "exp", 5: "pet", 11: "goldCoin"}
+_KINDS = {1: "g_cash", 2: "m_cash", 3: "item", 4: "exp", 5: "pet", 11: "goldCoin", 18: "sciencepoint"}
 
 
 def reward_options(reward_id: int, *, pet_gene: bool = False) -> list[tuple[int, dict]]:
@@ -92,7 +92,7 @@ def resolve_award_element(element_id: int, amount: int, *, pet_gene: bool = Fals
         raise RewardConfigError(
             f"unsupported AwardElementInfo type {element['elementType']} (id {element_id})")
     target = int(element["elementID"])
-    if kind in ("g_cash", "m_cash", "exp", "goldCoin"):
+    if kind in ("g_cash", "m_cash", "exp", "goldCoin", "sciencepoint"):
         target = 0
     elif kind == "item":
         if target <= 0 or table("ItemInfo").get(target) is None:

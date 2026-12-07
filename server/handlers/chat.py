@@ -14,7 +14,8 @@ from protocol import ProtocolDecodeError, Reader, Writer
 log = logging.getLogger("game_socket")
 TOWN_MAPS = frozenset(
     str(path.relative_to(ROOT / "apk_raw/unpacked/assets/res"))
-    for path in (ROOT / "apk_raw/unpacked/assets/res/Map/TownMap").glob("town_[0-9][0-9].csb")
+    for pattern in ("town_[0-9][0-9].csb", "lab_01.csb")
+    for path in (ROOT / "apk_raw/unpacked/assets/res/Map/TownMap").glob(pattern)
 )
 
 

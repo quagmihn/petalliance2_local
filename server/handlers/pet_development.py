@@ -18,6 +18,15 @@ def pet_packet(uid, encoded):
     return 3141, Writer().u64(uid).string(encoded).bytes()
 
 
+async def inherit(session, payload):
+    reader = Reader(payload)
+    reader.u32()  # Inheritor UID
+    reader.u32()  # Donor UID
+    reader.finish()
+    # Donor consumption and skill replacement are irreversible without the transfer rules.
+    return 374, Writer().u16(1).bytes()
+
+
 async def train(session, request, payload):
     reply = TRAIN_ACKS[request]
     fail = (reply, Writer().u16(1).bytes())

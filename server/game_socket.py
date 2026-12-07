@@ -11,7 +11,7 @@ import uuid
 from adventure_exploration import TOTAL_KEY_PREFIX
 from db.database import Database
 from handlers import treasure
-from handlers import arena, pet_development, pet_evolution, progression
+from handlers import arena, pet_development, pet_evolution, progression, science
 from handlers import character_state
 from handlers import (auth, battle, chat, economy, events, inventory, map as map_handler,
                       pet, player, territory, world_boss)
@@ -172,7 +172,7 @@ class Session:
         self.town_position = None
         self.world_position = None
         self.local_market_quotes = set()
-        self.stamina_quote = None
+        self.exchange_quotes = {}
         self.daily_entries = None
 
 
@@ -183,10 +183,18 @@ async def dispatch(session: Session, msg_id: int, payload: bytes) -> tuple[int, 
         return await pet_development.train(session, msg_id, payload)
     if msg_id in pet_development.RELATION_ACKS:
         return await pet_development.relation(session, msg_id, payload)
+    if msg_id == 371:
+        return await pet_development.inherit(session, payload)
     if msg_id == 869:
         return await economy.reset_arena_shop(session, payload)
     if msg_id == 296:
         return await events.claim_recharge_banner(session, payload)
+    if msg_id in (806, 715, 827):
+        return await progression.calendar_signin(session, msg_id, payload)
+    if msg_id in (68, 69, 321):
+        return await progression.potential(session, msg_id, payload)
+    if msg_id in science.ACKS:
+        return await science.handle(session, msg_id, payload)
     if msg_id in (72, 268):
         Reader(payload).finish()
         return await progression.list_achievements(session, msg_id == 72)
@@ -256,8 +264,8 @@ async def dispatch(session: Session, msg_id: int, payload: bytes) -> tuple[int, 
     if msg_id == CMD["buy_activity"]: return await economy.buy_activity(session, payload)
     if msg_id == CMD["buy_mcash"]: return await economy.buy_mcash(session, payload)
     if msg_id == CMD["buy_packet"]: return await economy.buy_packet(session, payload)
-    if msg_id == CMD["buy_power"]: return await economy.buy_power(session, payload)
-    if msg_id == CMD["buy_gcash"]: return await economy.buy_gcash(session, payload)
+    if msg_id == CMD["buy_power"]: return await economy.buy_exchange(session, payload)
+    if msg_id == CMD["buy_gcash"]: return await economy.buy_exchange(session, payload, gold=True)
     if msg_id == CMD["capsule_egg"]: return await economy.capsule_egg(session, payload)
     if msg_id == CMD["recharge_test"]: return await economy.recharge_test(session, payload)
     if msg_id == CMD["load_month_card"]: return await economy.load_month_card(session, payload)

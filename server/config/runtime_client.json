@@ -1,6 +1,6 @@
 {
   "package": "com.petalliance2.sea",
   "version_code": 7,
-  "artifact": "dist/monster2-exploration-local.apk",
-  "sha256": "35475aff376475240daffd175fdc09496cb6e32bf950f7a26d221ba0e9f9a707"
+  "artifact": "dist/monster2-gameplay-fixes-local.apk",
+  "sha256": "f06b440f15f5def7171e2418871429674456e3dfeb73ac68dd9d71ace724b2fd"
 }

@@ -36,6 +36,11 @@ def wallet_update(row, counters=None) -> tuple[int, bytes]:
                    "vip_points": row["vip_points"]})
     if "recharge_total" in row.keys():
         values["recharge"] = {"totalMoney": int(row["recharge_total"])}
+    game_values = row.get("game_values") or {}
+    if isinstance(game_values, str):
+        game_values = json.loads(game_values)
+    if "sciencepoint" in game_values:
+        values["sciencepoint"] = game_values["sciencepoint"]
     if counters:
         values.update(counters)
     silver = silver_override(row)
@@ -211,21 +216,21 @@ async def buy_packet(session, payload: bytes):
                                     "GC_BUYPACKET_ACK", product_id=product_id)
 
 
-async def buy_power(session, payload: bytes):
+async def buy_exchange(session, payload: bytes, *, gold=False):
     from stamina import purchase
 
-    Reader(payload).finish()
-    result = await purchase(session.db, session.char_id, session.stamina_quote)
+    reader = Reader(payload)
+    expected_count = reader.u32() if payload else None
+    reader.finish()
+    kind, ack = ("gcash", 449) if gold else ("power", 991)
+    result = await purchase(session.db, session.char_id, session.exchange_quotes.get(kind), kind, expected_count)
     if result is None:
-        return 991, Writer().u16(1).bytes()
-    row, counters, session.stamina_quote = result
-    return [wallet_update(row, counters), (991, Writer().u16(0).bytes())]
-
-
-async def buy_gcash(session, payload: bytes):
-    Reader(payload).finish()
-    return reject_unmapped_purchase(session, 463, "CG_BUYGCASH_REQ", 449,
-                                    "GC_BUYGCASH_ACK")
+        return ack, Writer().u16(1).bytes()
+    row, counters, session.exchange_quotes[kind] = result
+    body = Writer().u16(0)
+    if gold:
+        body.u16(1)  # The client parses a WORD reward multiplier on success.
+    return [wallet_update(row, counters), (ack, body.bytes())]
 
 
 def local_payment_enabled():

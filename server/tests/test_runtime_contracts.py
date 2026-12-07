@@ -8,6 +8,56 @@ from handlers.pet import pet_json
 from pet_config import starting_skills, validate_pet, pokemon
 
 
+class EconomyRuntimeContracts(unittest.TestCase):
+    def test_exchange_reuses_last_offer_only_in_private_local_mode(self):
+        from unittest.mock import patch
+        from stamina import FLAGS, purchase_offer
+
+        with patch.dict("os.environ", {}, clear=True):
+            self.assertEqual(purchase_offer("gcash", 0, 20)["jewel"], 15)
+            self.assertIsNone(purchase_offer("gcash", 30, 20))
+            self.assertIsNone(purchase_offer("power", 19, 20))
+            with patch.dict("os.environ", {
+                "MONSTER2_LAUNCH_PROFILE": "local", "LOCAL_PAYMENT_SANDBOX": "1",
+                "PAYMENT_PROVIDER": "local", **dict.fromkeys(FLAGS.values(), "1"),
+            }):
+                self.assertEqual(purchase_offer("gcash", 30, 20)["gold"], 100000)
+                self.assertEqual(purchase_offer("power", 19, 20)["cost"], 950)
+
+    def test_signin_month_rollover_and_all_calendar_rewards(self):
+        from calendar import monthrange
+        from datetime import date
+        from handlers.progression import signin_award, signin_state
+
+        saved = {"calendar_signin": {"monthDay": 20280101, "days": [1], "repairTimes": 0}}
+        self.assertEqual(signin_state(saved, date(2028, 1, 31))["days"], [1])
+        self.assertEqual(signin_state(saved, date(2028, 2, 1))["days"], [])
+        for year in (2027, 2028):
+            for month in range(1, 13):
+                for day in range(1, monthrange(year, month)[1] + 1):
+                    self.assertGreater(signin_award(date(year, month, day), day, 20)["num"], 0)
+
+    def test_science_orders_and_upgrade_boundaries(self):
+        from client_config import table
+        from handlers.science import next_research, orders
+
+        selected = orders(7, 20800, 0)
+        self.assertEqual(orders(7, 20800, 0), selected)
+        self.assertEqual([table("ScienceConsumeInfo")[key]["consumeType"] for key in selected], [1, 2, 3])
+        node = table("ScienceInfo")[1]
+        self.assertEqual(next_research(node, (1, 0), False, 10, 10), ((2, 0), 40))
+        self.assertIsNone(next_research(node, (9, 0), True, 10, 10))
+        self.assertEqual(next_research(node, (10, 0), True, 10, 10), ((1, 1), 0))
+        self.assertIsNone(next_research(node, (10, 10), True, 10, 10))
+
+    def test_lab_position_validation_uses_shipped_scene(self):
+        from handlers.chat import town_position
+
+        lab = {"mapres": "Map/TownMap/lab_01.csb", "posx": 1225, "nickname": "Test"}
+        self.assertEqual(town_position(lab), (lab["mapres"], 1225))
+        self.assertIsNone(town_position({**lab, "mapres": "Map/TownMap/lab_99.csb"}))
+
+
 class PetRuntimeContracts(unittest.TestCase):
     def test_wild_capture_template_id_survives_battle_cleanup(self):
         root = Path(__file__).resolve().parents[2]

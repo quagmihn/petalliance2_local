@@ -15,6 +15,12 @@ from reward_config import RewardConfigError
 
 
 class CatalogContracts(unittest.TestCase):
+    def test_technology_point_exchange_uses_configured_wallet_reward(self):
+        reward = {"kind": "sciencepoint", "id": 0, "num": 100}
+        self.assertEqual(chest_rewards(12000, 1), [reward])
+        self.assertEqual(chest_rewards(12000, 10), [reward] * 10)
+        self.assertEqual(table("ItemInfo")[9988]["bUse"], 0)
+
     def test_every_bag_chest_resolves_only_its_drop_children(self):
         items = table("ItemInfo")
         drops = table("DropInfo")
@@ -32,7 +38,7 @@ class CatalogContracts(unittest.TestCase):
             with patch("reward_config.secrets.randbelow", return_value=0):
                 self.assertEqual(chest_rewards(item_id, 2),
                                  [pool[0][1] for count, pool in plan for _ in range(count)] * 2)
-        self.assertEqual(blocked, [366, 385, 387, 388, 12000, *range(61106, 61116)])
+        self.assertEqual(blocked, [366, 385, 387, 388, *range(61106, 61116)])
 
 
 class AdventureEconomyContracts(unittest.IsolatedAsyncioTestCase):

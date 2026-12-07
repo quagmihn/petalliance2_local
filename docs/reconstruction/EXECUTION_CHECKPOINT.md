@@ -1,3 +1,21 @@
+## 2026-12-07 · Science Point từ Bag
+
+- Kiểm tra tiếp nối vào `HANDOFF_ONLY` khi quota App Server còn 47% cửa sổ 5 giờ và 4% cửa sổ tuần. Runtime PID `223723/223724`, `monster2_db` / `monster2`, Git base `f331c42`. `doctor`, cú pháp launcher và `git diff --check` qua. QA vẫn có 1.156 điểm và 0 hộp 12000. Chưa chạy nghiệm thu UI mới. Việc đầu tiên khi tiếp tục là Refresh và Sub node 7 trên Waydroid.
+- Mở hộp 12000 qua `516/526` dùng loại thưởng Science Point trong catalog, cộng điểm và trừ stack cùng giao dịch. 9988 chỉ hiển thị kết quả, balance thông báo `473`. Probe DB chính qua mở 1/10, trùng token sau kết nối lại và rollback. Refresh 06:00, phí 100/200/300, Sub node 7 và Main star-up cũng qua rollback.
+- Launcher restart Git base `f331c42`, HTTP/TCP PID `223723/223724`, `monster2_db` / `monster2`. 188 tests, 129 pass và 59 skip. Inherit tiếp tục từ chối `371/374`, không có tiêu donor. [Ma trận, giao thức và bằng chứng](SCIENCE_INHERIT_ACCEPTANCE.md)
+- Waydroid mở 1 rồi 10 hộp, popup ghi 100 và 1.000. QA giữ số dư 1.156 và hết hộp sau cold login. Quota 5 giờ 52%, tuần 5%. Việc tiếp theo xác minh Laboratory Refresh và node Sub 7 qua UI.
+
+## 2026-12-07 · Phân loại Trainer đỏ và xanh
+
+- Sửa `AdvCharMgr.lua` và mở rộng Trainer harness. Phân loại từ hai cờ trong `MonsterGroupManInfo`, tái sử dụng đường `clickEvent → battle_ → 136/210` cho thách đấu tay. 187 test được chạy, 128 qua và 59 skip. Không sửa dữ liệu map hoặc schema.
+- Launcher chính đã restart với Git base `f331c42`, working tree chưa commit, `monster2_db` / `monster2`, PID `215333/215334`. APK ứng viên đăng nhập được nhưng World bị đen. APK rollback render bình thường sau cold login. Việc tiếp theo là cô lập đóng gói bằng bản APK trước và thay riêng `AdvCharMgr.lua`. Quota lúc bàn giao 5 giờ 78%, tuần 9%. [Chi tiết](GAMEPLAY_FIXES_20261207.md)
+
+## 2026-12-07 · Economy, Sign In, Achievement, Potential và Science
+
+- Runtime chính nạp mã sửa trực tiếp từ checkout `f331c42` chưa commit, DB `monster2_db` role `monster2`. Hai cờ diamond exchange private-local bật theo profile. APK overlay giữ các resource offset, cài cập nhật cùng chứng thư. APK cũ giữ trong `dist`.
+- Bằng chứng QA trên Waydroid gồm Gold lượt 31, stamina lượt 20, calendar day 7, USER STRENGTH I, Potential 101/201/301 và reset, Lab movement, order 61 và Science HP Lv.2. Lua Trainer harness qua. 128 Python qua, 59 skip. Phần mutation probe trên cùng database rollback.
+- Dark Eye 29 tự mở trận khi QA bước lên ô đỏ liền kề Krakken và lưu `won`. Ca NPC bước một ô qua Lua harness, còn thiếu ca Waydroid trên map thứ hai và defeated sau reconnect. Inherit `371/374` có failure ACK và chưa dùng donor. Auto Looting và Lost Tower chờ source và trace. Khi bàn giao, App Server báo 10%. Giữ 162 lượt xóa artifact ngoài index. [Ma trận và bằng chứng](GAMEPLAY_FIXES_20261207.md)
+
 ## 2026-12-07 · Production-first và đăng nhập
 
 - APK chính đã cold login vào World Scene trên `9a968c8922a9b0331d66aa110b21b052bde7d5a3`. Hai process `149160/149161` chạy từ thư mục `server/` chính, `monster2_db` role `monster2`. HTTP discovery từ Android trả đúng TCP endpoint và ACK `2130/2126`, `131/132`, `2156/2183`, `770/747` đều code 0. [Launcher parity](LAUNCHER_PARITY_REPORT.md)

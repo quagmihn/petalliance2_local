@@ -51,8 +51,15 @@ def reward_packets(state):
 
 
 def award_strings(rewards):
-    return [json.dumps({"elementType": reward["kind"], "elementID": reward["id"], "num": reward["num"]},
-                       separators=(",", ":")) for reward in rewards]
+    awards = []
+    for reward in rewards:
+        kind, item_id = reward["kind"], reward["id"]
+        if kind == "sciencepoint":
+            # TreeInfoView renders Science Points through the currency's display item.
+            kind, item_id = "item", 9988
+        awards.append(json.dumps({"elementType": kind, "elementID": item_id, "num": reward["num"]},
+                                 separators=(",", ":")))
+    return awards
 
 
 async def get_items(session, payload: bytes):
