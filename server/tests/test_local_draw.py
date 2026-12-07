@@ -2,9 +2,9 @@ import asyncio
 import json
 import os
 import secrets
-import socket
 import struct
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -62,21 +62,26 @@ class LocalDrawTests(unittest.IsolatedAsyncioTestCase):
             config.write_text('{"2":[{"item_id":1,"count":1,"weight":10000}]}')
             with self.assertRaisesRegex(ValueError, "missing enabled machine pools: 1, 3"):
                 catalog_report(str(config))
-            with socket.socket() as http, socket.socket() as game:
-                http.bind(("127.0.0.1", 0))
-                game.bind(("127.0.0.1", 0))
-                env = dict(os.environ, HTTP_PORT=str(http.getsockname()[1]),
-                           GAME_PORT=str(game.getsockname()[1]),
-                           DATABASE_URL="postgresql:///monster2_test_db",
-                           MONSTER2_DRAW_CATALOG=str(config))
-            launcher = Path(__file__).resolve().parents[1] / "run_all.sh"
+            env = dict(os.environ, LOCAL_PAYMENT_SANDBOX="0", MONSTER2_DRAW_CATALOG=str(config))
+            preflight = Path(__file__).resolve().parents[1] / "launcher_preflight.py"
             rejected = subprocess.run(
-                [str(launcher), "test"], env=env, capture_output=True, text=True, timeout=10,
+                [sys.executable, "-B", str(preflight)], env=env, capture_output=True, text=True, timeout=10,
             )
             self.assertNotEqual(rejected.returncode, 0)
             self.assertIn("Invalid Gacha catalog", rejected.stderr)
             self.assertIn("missing enabled machine pools: 1, 3", rejected.stderr)
             self.assertNotIn("http_pid=", rejected.stdout)
+
+    def test_official_launcher_only_accepts_doctor(self):
+        launcher = Path(__file__).resolve().parents[1] / "run_all.sh"
+        for profile in ("test", "play", "production"):
+            with self.subTest(profile=profile):
+                result = subprocess.run(
+                    [str(launcher), "doctor", profile], capture_output=True, text=True, timeout=10,
+                )
+                self.assertEqual(result.returncode, 2)
+                self.assertIn("[doctor]", result.stderr)
+                self.assertNotIn("http_pid=", result.stdout)
 
     def test_catalog_reference_audit_and_opt_in(self):
         self.assertEqual(catalog_audit(), {

@@ -40,7 +40,7 @@ flowchart LR
 
 ## 5. Ma trận nghiệm thu
 
-**Waydroid production** là ca đã chạy qua launcher chính thức với `monster2_db`. **Waydroid QA** là ca chạy bằng client thật trên `monster2_test_db`. **Backend** chỉ xác nhận cấu hình, giao thức hoặc giao dịch trong phạm vi test đã ghi. **Đang phát triển** hoặc **Chưa hỗ trợ** cho biết luồng tương ứng chưa đủ nghiệm thu. Các trạng thái áp dụng cho ca được nêu trong bảng.
+**Waydroid production** là ca chạy qua launcher chính thức với `monster2_db`. **Waydroid QA** là kết quả lịch sử từ môi trường kiểm thử trước đây. **Backend** xác nhận cấu hình, giao thức hoặc giao dịch trong phạm vi test đã ghi. Với quy trình hiện tại, mọi nghiệm thu gameplay chạy trên launcher và database chính.
 
 | Hệ thống | Mức xác minh và phạm vi |
 | --- | --- |
@@ -89,10 +89,9 @@ Cài PostgreSQL và khởi tạo cluster theo cách quản trị của máy nế
 ```bash
 sudo systemctl enable --now postgresql
 DB_ROLE=monster2 DB_NAME=monster2_db ./server/db/setup_db.sh
-DB_ROLE=monster2_test DB_NAME=monster2_test_db ./server/db/setup_db.sh
 ```
 
-Launcher mặc định dùng Unix socket `/run/postgresql` và role `monster2`. Để đổi kết nối của profile chính, tạo `server/.env.production` với quyền `0600`, ví dụ `DATABASE_URL='postgresql://monster2@127.0.0.1/monster2_db'`. Cung cấp mật khẩu ngoài Git bằng cơ chế xác thực cục bộ hoặc `.pgpass` quyền `0600`. Profile `local` đọc preset trước rồi đọc file này. Biến `PYTHON_BIN` cho phép chỉ định Python khác khi không dùng shell đã kích hoạt virtualenv.
+Launcher mặc định dùng Unix socket `/run/postgresql` và kiểm tra database `monster2_db`, role `monster2`. Nếu cần đổi thông tin kết nối, tạo `server/.env.production` với quyền `0600`, ví dụ `DATABASE_URL='postgresql://monster2@127.0.0.1/monster2_db'`. Cung cấp thông tin xác thực ngoài Git, chẳng hạn qua `.pgpass` quyền `0600`. Biến `PYTHON_BIN` cho phép chọn Python.
 
 Trên máy đã thiết lập Waydroid, khởi động `waydroid-container`, mở session Wayland và kiểm tra bằng `waydroid status`, `adb devices`. Chuẩn bị bản APK tương thích mà bạn được quyền sử dụng, với cả địa chỉ HTTP và TCP trỏ về host của Waydroid. Bridge tham chiếu dùng `192.168.240.1`. Chọn bản theo [manifest APK runtime](server/config/runtime_client.json), kiểm tra chữ ký và SHA256 trước khi cài. Nếu cập nhật cùng chữ ký, `adb install -r` giữ dữ liệu ứng dụng. Cấu hình OBB hoặc các fixture riêng theo [hướng dẫn vận hành](server/PLAY.md).
 
@@ -103,33 +102,23 @@ Trên máy đã thiết lập Waydroid, khởi động `waydroid-container`, m�
 ./server/run_all.sh
 ```
 
-| Profile | Lệnh | Database |
-| --- | --- | --- |
-| `local` | `./server/run_all.sh` | `monster2_db`, preset riêng và checkout mô phỏng. |
-| `test` | `DATABASE_URL=postgresql://monster2_test@127.0.0.1/monster2_test_db ./server/run_all.sh test` | `monster2_test_db`, cần DSN tường minh. Khi chạy song song, chọn cổng riêng và cấu hình client QA tương ứng. |
-| `production` | `./server/run_all.sh production` | `monster2_db`, tắt checkout mô phỏng. |
-| `play` | `./server/run_all.sh play` | `monster2_play_db` cho môi trường cũ, đọc `server/.env.play`. |
-
-Thêm `doctor` trước tên profile để kiểm tra source, database/role, bind, catalog và APK tham chiếu mà không mở cổng. Kiểm tra bind và địa chỉ được quảng bá nếu client không kết nối. Profile `local` về loopback khi bridge Waydroid chưa có. Lệnh chạy từ chối khi cổng đã bị chiếm. `Ctrl+C` dừng cả HTTP và TCP do launcher khởi động. [Launcher parity](docs/reconstruction/LAUNCHER_PARITY_REPORT.md)
+`doctor` kiểm tra source, database/role, bind, catalog và APK tham chiếu mà không mở cổng. Khởi động Waydroid trước launcher để host có bridge. Khi bridge chưa có, launcher báo và bind loopback. Nếu APK báo lỗi mạng lúc khởi động, kiểm tra HTTP `8080`, danh sách world và TCP `5568` từ Android trước khi đổi APK hoặc chỉnh giao thức. `Ctrl+C` dừng cả hai process do launcher quản lý. [Launcher parity](docs/reconstruction/LAUNCHER_PARITY_REPORT.md)
 
 ## 10. Kiểm thử
 
 ```bash
 bash -n server/run_all.sh
-# Dùng một role QA đã được cấp quyền trên monster2_test_db
-export TEST_DATABASE_URL='postgresql://monster2_test@127.0.0.1/monster2_test_db'
-(cd server && python -B -m unittest discover -s tests -v)
+(cd server && env -u TEST_DATABASE_URL python -B -m unittest discover -s tests -v)
 ```
 
-Unit test kiểm tra parser, catalog, schema gói tin và quy tắc tính năng. Cùng bộ test chạy PostgreSQL integration, TCP có framing, Lua harness và kiểm tra APK. Integration test cần `TEST_DATABASE_URL`, QA có thể dùng ví dụ `postgresql:///monster2_test_db` nếu đã cấu hình peer auth cho role của mình. Test APK cần `dist/monster2_patched.apk` và `dist/monster2_local-guide-runtime.apk` làm fixture cục bộ, tách biệt với APK runtime chính thức. [Bộ test](server/tests/)
+Unit test kiểm tra parser, catalog, schema gói tin và quy tắc tính năng. Các test APK dùng fixture cục bộ ghi trong bộ test. Integration test cũ có ghi dữ liệu vẫn được giữ với guard database chuyên dụng. Lệnh trên bỏ qua những ca đó. Tránh đặt `TEST_DATABASE_URL` trỏ vào `monster2_db`. [Bộ test](server/tests/)
 
-Đối với Waydroid, dùng tài khoản QA riêng, chạy launcher đúng profile, thực hiện thao tác trong UI rồi đối chiếu ACK, trạng thái PostgreSQL và kết quả sau cold relogin. Ghi lại commit đang chạy, database/role và SHA256 APK cài trên thiết bị. Lần nghiệm thu gần nhất ghi 173 test qua và phân biệt rõ các ca QA với production. [Checkpoint](docs/reconstruction/EXECUTION_CHECKPOINT.md)
+Nghiệm thu Waydroid dùng tài khoản hiện có trên launcher chính. Người chơi tái hiện thao tác trong UI. Đối chiếu request/ACK, PostgreSQL và kết quả sau cold relogin. Ghi commit đang chạy, database/role và SHA256 APK đã cài. [Checkpoint](docs/reconstruction/EXECUTION_CHECKPOINT.md)
 
 ## 11. Quản lý dữ liệu
 
-- [`server/db/schema.sql`](server/db/schema.sql) định nghĩa tài khoản, thiết bị, nhân vật, Pets, kho đồ, quest, Adventure và các sổ giao dịch. Lúc khởi động, hai process dùng khóa giao dịch PostgreSQL khi áp dụng schema có thể chạy lại. Thử migration trên database QA và đối chiếu dữ liệu cần giữ trước khi khởi động production.
-- Sao lưu bằng `pg_dump --format=custom --file=<archive> <database>` vào nơi riêng. Khôi phục bằng `pg_restore --exit-on-error --single-transaction --dbname=<database_cô_lập> <archive>`, rồi đối chiếu số dòng và trạng thái quan trọng. Ưu tiên database đích trống trong cluster thử nghiệm. [Bằng chứng phục hồi](docs/reconstruction/LAUNCHER_PARITY_REPORT.md)
-- Tạo tài khoản QA bằng `server/admin/copy_legacy_character_test.py`. Công cụ nhận `TEST_DATABASE_URL`, chạy dry run mặc định và hỗ trợ khôi phục liên kết thiết bị QA. Manifest có thể chứa token, nên lưu ngoài Git. [Hướng dẫn fixture](server/PLAY.md#independent-qa-accounts)
+- [`server/db/schema.sql`](server/db/schema.sql) định nghĩa tài khoản, thiết bị, nhân vật, Pet, kho đồ, quest, Adventure và các sổ giao dịch. Hai process dùng khóa giao dịch PostgreSQL khi áp dụng schema có thể chạy lại.
+- Sao lưu bằng `pg_dump --format=custom --file=<archive> <database>` vào nơi riêng. Kiểm tra archive bằng `pg_restore --list`, kiểm tra khả năng giải mã và giữ checksum. Chỉ reset có chủ đích sau khi có backup và xác định cách phục hồi dữ liệu. [Vận hành và phục hồi](server/PLAY.md) · [Bằng chứng](docs/reconstruction/LAUNCHER_PARITY_REPORT.md)
 
 ## 12. Khôi phục dữ liệu game
 
@@ -137,7 +126,7 @@ Server nạp catalog từ JSON và dữ liệu trích xuất của đúng phiên
 
 ## 13. Thanh toán giả lập
 
-Profile `local` có chế độ recharge mô phỏng trên loopback hoặc bridge Waydroid được preflight chấp nhận. Quyền nhận gói và M-PASS dùng catalog và sổ giao dịch riêng. VIP, ưu đãi mua lặp và các đặc quyền của profile riêng chịu giới hạn đã được cấu hình và kiểm thử. Profile `production` tắt mô phỏng. Server không thực hiện thanh toán thật hoặc gọi hệ thống thanh toán bên ngoài. [Luồng mua](docs/reconstruction/PURCHASE_FLOW_MATRIX.md) · [Ma trận gói](docs/reconstruction/RECHARGE_PACKAGE_MATRIX.md)
+Launcher chính cung cấp recharge mô phỏng trên loopback hoặc bridge Waydroid được preflight chấp nhận. Tắt bằng `LOCAL_PAYMENT_SANDBOX=0` trong `server/.env.production`. Quyền nhận gói và M-PASS dùng catalog và sổ giao dịch riêng. Server không thực hiện thanh toán thật hoặc gọi hệ thống thanh toán bên ngoài. [Luồng mua](docs/reconstruction/PURCHASE_FLOW_MATRIX.md) · [Ma trận gói](docs/reconstruction/RECHARGE_PACKAGE_MATRIX.md)
 
 ## 14. Giới hạn hiện tại
 
@@ -147,7 +136,7 @@ Profile `local` có chế độ recharge mô phỏng trên loopback hoặc bridg
 
 ## 15. Tiếp tục phát triển với Codex hoặc OpenCode
 
-Đọc `AGENTS.md`, checkpoint và backlog trước khi chỉnh sửa. Đối chiếu checkout với process đang chạy, xác định handler và dữ liệu liên quan, dùng `monster2_test_db` cho QA và ghi lại căn cứ của từng thay đổi. Với các thao tác giao dịch, kiểm tra trường hợp thiếu điều kiện, yêu cầu lặp, cập nhật UI và trạng thái sau đăng nhập lại. Cập nhật báo cáo với lệnh test và bằng chứng thực tế của đúng phiên bản. [AGENTS.md](AGENTS.md) · [Checkpoint](docs/reconstruction/EXECUTION_CHECKPOINT.md) · [Backlog](docs/reconstruction/IMPLEMENTATION_BACKLOG.md)
+Đọc chính sách Production-First trong `AGENTS.md`. Sửa source ngay trong checkout chính, đối chiếu với process đang chạy và kiểm tra hành vi qua `server/run_all.sh` trên `monster2_db`. Khi người chơi báo lỗi, lấy thao tác và thời điểm để nối log Lua, request/ACK và dữ liệu. Cập nhật checkpoint, kết quả kiểm thử và Git trước khi bàn giao. [AGENTS.md](AGENTS.md) · [Checkpoint](docs/reconstruction/EXECUTION_CHECKPOINT.md) · [Backlog](docs/reconstruction/IMPLEMENTATION_BACKLOG.md)
 
 ## 16. Bảo mật và bản quyền
 

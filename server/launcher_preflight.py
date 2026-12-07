@@ -160,9 +160,11 @@ def main():
     except asyncpg.PostgresError as exc:
         raise SystemExit(f"Database preflight failed ({type(exc).__name__}). "
                          "Check the role, database and local authentication.") from None
-    except (OSError, RuntimeError, TimeoutError) as exc:
+    except RuntimeError as exc:
+        raise SystemExit(f"Database preflight failed: {exc}") from None
+    except (OSError, TimeoutError) as exc:
         raise SystemExit(f"Database preflight failed ({type(exc).__name__}). "
-                         "Check PostgreSQL availability and the database selected for this profile.") from None
+                         "Check PostgreSQL availability and the configured database.") from None
 
 
 if __name__ == "__main__":

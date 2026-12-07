@@ -29,13 +29,16 @@ class Database:
         if not connection_url:
             raise RuntimeError("Explicit DATABASE_URL required")
         expected = os.getenv("MONSTER2_EXPECTED_DB")
-        if not expected:
+        expected_role = os.getenv("MONSTER2_EXPECTED_DB_ROLE")
+        if not expected and not expected_role:
             return cls(await asyncpg.create_pool(connection_url))
 
         async def check_database(conn):
-            actual = await conn.fetchval("SELECT current_database()")
-            if actual != expected:
-                raise RuntimeError(f"Expected database {expected}, connected to {actual}")
+            database, role = await conn.fetchrow("SELECT current_database(), current_user")
+            if expected and database != expected:
+                raise RuntimeError(f"Expected database {expected}, connected to {database}")
+            if expected_role and role != expected_role:
+                raise RuntimeError(f"Expected database role {expected_role}, connected as {role}")
 
         pool = await asyncpg.create_pool(connection_url, init=check_database)
         async with pool.acquire() as conn:

@@ -106,7 +106,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--char-id", type=int, required=True)
     parser.add_argument("--after", type=int, required=True, help="Adventure ID whose graph successors to inspect")
-    parser.add_argument("--profile", choices=PROFILES, default="test")
+    parser.add_argument("--profile", choices=PROFILES, default="local")
     parser.add_argument("--device", help="ADB serial for the optional APK identity probe")
     parser.add_argument("--package", default="com.petalliance2.sea")
     parser.add_argument("--log", type=Path, help="Private launcher log for this playtest")

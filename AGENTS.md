@@ -1,24 +1,29 @@
+## Production-First Reconstruction Policy
+
+- Phát triển trong `/home/quagmihn/Project/monster2_rebuild`. Dùng duy nhất `./server/run_all.sh` và `monster2_db` với role `monster2` để chạy và kiểm tra gameplay. `./server/run_all.sh doctor` dùng cùng cấu hình.
+- Dùng tài khoản hiện có. Chỉ tạo QA mới khi ca kiểm thử không thể tái hiện bằng dữ liệu hiện có. Quy trình này dùng Human Playtest. Người chơi điều khiển Adventure, agent kiểm log, sửa source chính và kiểm tra lại qua Waydroid.
+- Giữ unit test và integration test hữu ích. Chạy test thuần với `TEST_DATABASE_URL` bỏ trống. Các fixture cũ yêu cầu database dùng một lần được giữ làm regression tham chiếu. Kiểm tra ghi trên database chính phải có rollback hoặc dữ liệu có thể dọn an toàn.
+- Người dùng cho phép reset dữ liệu game cục bộ khi thực sự cần và đã sao lưu có thể phục hồi. Ưu tiên sửa hẹp để bảo toàn dữ liệu không liên quan.
+- Mỗi bản sửa cần kiểm tra launcher, runtime, database và Waydroid trước khi ghi PASS. Cập nhật checkpoint và Git. Áp dụng ngưỡng quota bên dưới để chốt và bàn giao.
+
 ## Production Verification Requirements
 
 - The canonical project workspace is `/home/quagmihn/Project/monster2_rebuild/`.
 - The canonical server launcher is `server/run_all.sh`.
 - The intended production database is `monster2_db`.
-- Temporary worktrees and test databases may be used during development.
-- Successful tests in temporary environments do not constitute successful production deployment.
-- Integrate validated changes into the canonical project workspace.
+- Develop and validate in the canonical checkout with the official launcher and database.
 - Verify that the production launcher starts the intended updated implementation.
 - Verify the actual running process, source revision, and database connection.
 - Perform relevant end-to-end gameplay checks through Waydroid whenever available.
 - Verify persistence after logout, login, and server restart where applicable.
 - Back up production data before risky migrations.
-- Never silently substitute a test database for production verification.
-- Report test and production verification results separately.
+- Report unit test evidence and Waydroid runtime results separately.
 - If production verification is blocked, report the task as partially completed rather than fully passed.
 
 ## Gameplay handoff
 
 - Start with the [project README](README.md), then resume from [Execution checkpoint](docs/reconstruction/EXECUTION_CHECKPOINT.md) and [Implementation backlog](docs/reconstruction/IMPLEMENTATION_BACKLOG.md).
-- Seven-day claims and diamond offers share the time window based on `characters.created_at`. The installed APK closes the event after seven elapsed days. Keep tests on `monster2_test_db` and use a controlled clock for day boundaries.
+- Seven-day claims and diamond offers share the time window based on `characters.created_at`. The installed APK closes the event after seven elapsed days. Use a controlled clock in standalone tests and an eligible existing character for runtime checks.
 
 ## Monster2 Orchestrator
 
@@ -113,4 +118,4 @@ Kiểm tra quota ở ranh giới milestone bằng nguồn có thẩm quyền, ch
 
 ### Next task
 
-Khôi phục kết nối ADB cho Waydroid QA. Chạy `server/run_all.sh test` trỏ đến `monster2_test_db` trên bridge riêng, với `PAYMENT_PROVIDER=local`, `LOCAL_PAYMENT_SANDBOX=1`, `LOCAL_NPC_ARENA=1` và `LOCAL_ARENA_REPLAY_PROBE=0`. Mở Arena và nhấn Challenge. Nghiệm thu khi QA nhận `589/code 1`, vẫn dùng được lobby và shop, và giữ nguyên điểm Arena. Ghi APK hash và log cùng phiên trước khi cân nhắc rollout bản guard.
+Tiếp nhận báo lỗi từ Human Playtest qua launcher chính. Lấy thời điểm, màn hình và thao tác để đối chiếu log của cùng phiên. Điểm tiếp tục của tuyến QA cũ là Depot 30 Normal.

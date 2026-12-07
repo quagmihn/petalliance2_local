@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if (( $# > 1 )) || [[ -n ${1:-} && ${1:-} != --doctor-test ]]; then
-    printf 'Usage: %s [--doctor-test]\n' "$0" >&2
+if (( $# > 1 )) || [[ -n ${1:-} && ${1:-} != --doctor ]]; then
+    printf 'Usage: %s [--doctor]\n' "$0" >&2
     exit 2
 fi
 
@@ -31,7 +31,6 @@ if command -v ss >/dev/null; then
     ss -H -ltnp '( sport = :8080 or sport = :5568 )'
 fi
 
-if [[ ${1:-} == --doctor-test ]]; then
-    : "${TEST_DATABASE_URL:?Set TEST_DATABASE_URL for monster2_test_db first}"
-    DATABASE_URL="$TEST_DATABASE_URL" exec "./$launcher" doctor test
+if [[ ${1:-} == --doctor ]]; then
+    exec "./$launcher" doctor
 fi
